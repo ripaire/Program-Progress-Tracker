@@ -5,6 +5,15 @@ compatibility_date = "2025-01-01"
 [vars]
 FIREBASE_PROJECT_ID = "ppt-ripaire"
 
-# Secrets configured in Cloudflare:
+[[kv_namespaces]]
+binding = "PPT_USER_SECRETS"
+id = "82efec0b8d9a4f9a9d31eec7c49b5bf4"
+
+# Secrets configured in Cloudflare (never stored in git):
 #   FIREBASE_WEB_API_KEY
 #   FIREBASE_SA_JSON
+#   VAULT_SECRET
+#   R2_ACCOUNT_ID
+#   R2_BUCKET_NAME
+#   R2_ACCESS_KEY_ID
+#   R2_SECRET_ACCESS_KEY
