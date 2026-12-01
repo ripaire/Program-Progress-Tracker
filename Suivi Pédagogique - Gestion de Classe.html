@@ -6,10 +6,10 @@
   <title>Suivi Pédagogique</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Google Fonts: Inter -->
+  <!-- Google Fonts: Inter & Noto Sans Arabic -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Vue 3 CDN -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
   <script>
@@ -18,6 +18,7 @@
         extend: {
           fontFamily: {
             sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            ar: ['Noto Sans Arabic', 'Inter', 'sans-serif'],
           },
         },
       },
@@ -28,6 +29,9 @@
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       -webkit-tap-highlight-color: transparent;
       background-color: #f1f5f9;
+    }
+    .font-ar {
+      font-family: 'Noto Sans Arabic', 'Inter', sans-serif;
     }
     /* Hide scrollbars for horizontal chips & breadcrumbs */
     .no-scrollbar::-webkit-scrollbar {
@@ -45,56 +49,380 @@
 <body class="bg-slate-100 text-slate-800 antialiased">
 
   <div id="app" v-cloak class="min-h-screen flex justify-center">
-    <!-- Mobile-First App Shell -->
-    <div class="w-full max-w-md min-h-screen bg-slate-50 shadow-2xl shadow-slate-300/60 flex flex-col relative overflow-x-hidden">
+    <!-- ==================== MANDATORY AUTH GATE ==================== -->
+    <div v-if="authGateState !== 'authenticated'" class="w-full min-h-screen flex items-center justify-center p-4 bg-slate-100">
+      <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200/80 shadow-2xl shadow-slate-300/60 overflow-hidden">
+        <!-- Brand Hero -->
+        <div class="px-6 pt-7 pb-5 text-center border-b border-slate-100 space-y-2.5">
+          <div class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-md shadow-indigo-200">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+          </div>
+          <div>
+            <div class="inline-flex items-center gap-1.5 mb-1">
+              <h1 class="text-lg font-bold text-slate-900 tracking-tight">Suivi Pédagogique</h1>
+              <span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-bold">PPT</span>
+            </div>
+            <p class="text-xs text-slate-500">
+              Organisez vos cours, documents pédagogiques et l'avancement de chaque classe.
+            </p>
+          </div>
+        </div>
+
+        <!-- Gate State: Loading -->
+        <div v-if="authGateState === 'loading'" class="p-10 text-center space-y-3">
+          <div class="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+            <svg class="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3"></circle>
+              <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+            </svg>
+          </div>
+          <p class="text-xs font-semibold text-slate-600">Vérification de votre session...</p>
+        </div>
+
+        <!-- Gate State: Login -->
+        <div v-else-if="authGateState === 'login'" class="p-6 space-y-4 text-xs">
+          <div v-if="isFileProtocol" class="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 leading-relaxed">
+            <strong>Ouverture locale (file://) détectée :</strong> la connexion Google nécessite <strong>http://</strong> ou <strong>https://</strong>. Utilisez la connexion par e-mail ci-dessous.
+          </div>
+
+          <button
+            type="button"
+            @click="signInWithGoogle()"
+            :disabled="authBusy"
+            class="w-full h-12 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-800 border border-slate-200 shadow-sm flex items-center justify-center gap-2.5 text-[13px] font-bold transition disabled:opacity-50"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span>Se Connecter avec Google</span>
+          </button>
+
+          <div v-if="authError" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold leading-relaxed">
+            {{ authError }}
+          </div>
+          <div v-if="authInfo" class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 font-semibold leading-relaxed">
+            {{ authInfo }}
+          </div>
+
+          <details class="group rounded-2xl border border-slate-200 bg-slate-50/70 overflow-hidden">
+            <summary class="px-3.5 py-3 cursor-pointer list-none flex items-center justify-between text-[11px] font-semibold text-slate-600 hover:bg-slate-100/70 transition select-none">
+              <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
+                </svg>
+                <span>Connexion par e-mail et mot de passe</span>
+              </span>
+              <svg class="w-4 h-4 text-slate-400 transition-transform duration-200 group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+              </svg>
+            </summary>
+
+            <div class="p-3.5 pt-3 space-y-3 border-t border-slate-200/80 bg-white">
+              <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+                <button
+                  type="button"
+                  @click="emailAuthMode = 'login'; authError = ''; authInfo = ''"
+                  class="py-1.5 rounded-lg text-[11px] font-semibold transition"
+                  :class="emailAuthMode === 'login' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'"
+                >
+                  Connexion
+                </button>
+                <button
+                  type="button"
+                  @click="emailAuthMode = 'register'; authError = ''; authInfo = ''"
+                  class="py-1.5 rounded-lg text-[11px] font-semibold transition"
+                  :class="emailAuthMode === 'register' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'"
+                >
+                  Créer un compte
+                </button>
+              </div>
+
+              <form @submit.prevent="submitEmailAuth()" class="space-y-3">
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Adresse e-mail</label>
+                  <input
+                    v-model="emailInput"
+                    type="email"
+                    required
+                    placeholder="enseignant@exemple.com"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-semibold text-slate-600 mb-1">Mot de passe</label>
+                  <input
+                    v-model="passwordInput"
+                    type="password"
+                    required
+                    minlength="6"
+                    placeholder="••••••••"
+                    class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  :disabled="authBusy"
+                  class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition disabled:opacity-50"
+                >
+                  {{ emailAuthMode === 'register' ? 'Créer mon compte' : 'Se connecter & synchroniser' }}
+                </button>
+              </form>
+
+              <div class="flex justify-end">
+                <button
+                  type="button"
+                  @click="sendPasswordReset()"
+                  class="text-[11px] font-semibold text-indigo-600 hover:underline"
+                >
+                  Mot de passe oublié ?
+                </button>
+              </div>
+            </div>
+          </details>
+
+          <div class="flex items-center justify-center gap-1.5 pt-0.5 text-[11px] text-slate-400">
+            <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+            </svg>
+            <span>Données isolées & protégées par compte</span>
+          </div>
+        </div>
+
+        <!-- Gate State: One-Time Subject Selection -->
+        <div v-else-if="authGateState === 'subject'" class="p-6 space-y-4 text-xs">
+          <div class="text-center space-y-1.5">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center mx-auto">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4.26 10.147a60.436 60.436 0 00-.491 6.347A48.627 48.627 0 0112 20.904a48.627 48.627 0 018.232-4.41 60.46 60.46 0 00-.491-6.347m-15.482 0a50.57 50.57 0 00-2.658-.813A59.905 59.905 0 0112 3.493a59.902 59.902 0 0110.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.697 50.697 0 0112 13.489a50.702 50.702 0 017.74-3.342" />
+              </svg>
+            </div>
+            <h2 class="text-base font-bold text-slate-900">
+              Matière enseignée <span class="font-ar text-indigo-600">· المادة</span>
+            </h2>
+            <p class="text-[11px] text-slate-500">
+              Choisissez votre spécialité une seule fois avant d'accéder à la plateforme.
+            </p>
+            <p class="text-[11px] font-semibold text-slate-700 truncate">{{ currentUser?.email }}</p>
+          </div>
+
+          <div dir="rtl" class="grid grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto pr-1 py-0.5 font-ar">
+            <button
+              v-for="subj in teachingSubjects"
+              :key="subj"
+              type="button"
+              @click="selectedSubjectDraft = subj"
+              class="px-3 py-2 rounded-xl border text-right text-xs font-semibold transition flex items-center justify-between gap-1.5"
+              :class="selectedSubjectDraft === subj
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'"
+            >
+              <span class="truncate">{{ subj }}</span>
+              <span v-if="selectedSubjectDraft === subj" class="text-[10px]">✓</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 pt-1">
+            <button
+              type="button"
+              @click="signOutUser()"
+              class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+            >
+              Quitter
+            </button>
+            <button
+              type="button"
+              :disabled="!selectedSubjectDraft || authBusy"
+              @click="submitTeachingSubject()"
+              class="col-span-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-semibold shadow-sm transition"
+            >
+              Confirmer et continuer
+            </button>
+          </div>
+        </div>
+
+        <!-- Gate State: Pending Approval -->
+        <div v-else-if="authGateState === 'pending'" class="p-6 text-center space-y-4 text-xs">
+          <div class="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center mx-auto">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-bold uppercase tracking-wide">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+              En attente d'approbation
+            </span>
+            <h2 class="text-base font-bold text-slate-900">Compte en cours de validation</h2>
+            <p class="text-[11px] text-slate-500 leading-relaxed max-w-xs mx-auto">
+              Votre demande d'accès a bien été enregistrée. L'administrateur doit approuver votre compte avant d'accéder au service.
+            </p>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col items-center gap-1.5">
+            <span class="font-semibold text-slate-700 truncate max-w-[260px]">{{ currentUser?.email }}</span>
+            <span v-if="currentAccessRecord?.teachingSubject" class="font-ar px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[11px] font-semibold">
+              {{ currentAccessRecord.teachingSubject }}
+            </span>
+          </div>
+          <p class="text-[10px] text-slate-400">L'accès s'ouvrira automatiquement dès validation.</p>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button
+              type="button"
+              @click="refreshUserAccess()"
+              class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
+            >
+              Vérifier
+            </button>
+            <button
+              type="button"
+              @click="signOutUser()"
+              class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+            >
+              Déconnexion
+            </button>
+          </div>
+        </div>
+
+        <!-- Gate State: Rejected -->
+        <div v-else-if="authGateState === 'rejected'" class="p-6 text-center space-y-4 text-xs">
+          <div class="w-14 h-14 rounded-2xl bg-rose-50 text-rose-600 border border-rose-200/80 flex items-center justify-center mx-auto">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+            </svg>
+          </div>
+          <div class="space-y-1.5">
+            <h2 class="text-base font-bold text-slate-900">Accès non autorisé</h2>
+            <p class="text-[11px] text-slate-500 leading-relaxed max-w-xs mx-auto">
+              Votre demande d'accès a été refusée ou suspendue par l'administrateur.
+            </p>
+          </div>
+          <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 font-semibold text-slate-700 truncate">
+            {{ currentUser?.email }}
+          </div>
+          <button
+            type="button"
+            @click="signOutUser()"
+            class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+          >
+            Changer de compte
+          </button>
+        </div>
+
+        <!-- Gate State: Banned -->
+        <div v-else-if="authGateState === 'banned'" class="p-6 text-center space-y-4 text-xs">
+          <div class="w-14 h-14 rounded-2xl bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center mx-auto">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0-10.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.75c0 5.592 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.57-.598-3.75h-.152c-3.196 0-6.1-1.249-8.25-3.286zm0 13.036h.008v.008H12v-.008z" />
+            </svg>
+          </div>
+          <div class="space-y-1.5">
+            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-rose-100 border border-rose-200 text-rose-700 text-[10px] font-bold uppercase tracking-wide">
+              Banni définitivement
+            </span>
+            <h2 class="text-base font-bold text-slate-900">Adresse e-mail bannie</h2>
+            <p class="text-[11px] text-slate-500 leading-relaxed max-w-xs mx-auto">
+              Cette adresse e-mail a été bannie définitivement par l'administrateur et ne peut plus accéder au service.
+            </p>
+          </div>
+          <div class="p-3 rounded-2xl bg-rose-50/70 border border-rose-200 space-y-1">
+            <p class="font-semibold text-slate-800 truncate">{{ currentUser?.email }}</p>
+            <p v-if="bannedReason" class="text-[10px] text-rose-700 font-medium">{{ bannedReason }}</p>
+          </div>
+          <button
+            type="button"
+            @click="signOutUser()"
+            class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"
+          >
+            Changer de compte
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile-First App Shell (Authenticated Only) -->
+    <div v-else class="w-full max-w-md min-h-screen bg-slate-50 shadow-2xl shadow-slate-300/60 flex flex-col relative overflow-x-hidden">
 
       <!-- Sticky Top Bar -->
       <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-3 pb-2.5">
-        <div class="flex items-center justify-between mb-2.5">
-          <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200 shrink-0">
               <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
               </svg>
             </div>
-            <div>
-              <h1 class="text-base font-bold text-slate-900 leading-tight">Suivi Pédagogique</h1>
+            <div class="min-w-0">
+              <h1 class="text-base font-bold text-slate-900 leading-tight truncate">Suivi Pédagogique</h1>
               <p class="text-[11px] font-medium text-slate-500">
-                <span v-if="syncStatus === 'synced'" class="inline-flex items-center gap-1 text-emerald-600">
+                <span v-if="!isOnline" class="inline-flex items-center gap-1 text-amber-600">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Hors ligne
+                </span>
+                <span v-else-if="syncStatus === 'synced'" class="inline-flex items-center gap-1 text-emerald-600">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Synchronisé
                 </span>
-                <span v-else-if="syncStatus === 'loading'" class="inline-flex items-center gap-1 text-indigo-500">
+                <span v-else class="inline-flex items-center gap-1 text-indigo-500">
                   <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span> Chargement...
-                </span>
-                <span v-else class="inline-flex items-center gap-1 text-amber-600">
-                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Mode local
                 </span>
               </p>
             </div>
           </div>
 
-          <!-- Quick Add Button -->
-          <button
-            v-if="activeTab === 'programme' && !selectedSeanceId"
-            @click="openCreateNodeModal()"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            <span>{{ nextLevelLabel }}</span>
-          </button>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <!-- Quick Add Button -->
+            <button
+              v-if="activeTab === 'programme' && !selectedSeanceId"
+              @click="openCreateNodeModal()"
+              class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>{{ nextLevelLabel }}</span>
+            </button>
 
-          <button
-            v-if="activeTab === 'classes'"
-            @click="openClassModal()"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            <span>Classe</span>
-          </button>
+            <button
+              v-if="activeTab === 'classes'"
+              @click="openClassModal()"
+              class="inline-flex items-center gap-1 px-2.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+              </svg>
+              <span>Classe</span>
+            </button>
+
+            <!-- Sole-Admin Access Control Button -->
+            <button
+              v-if="isAdmin"
+              @click="openAdminModal()"
+              class="relative w-9 h-9 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/70 flex items-center justify-center transition active:scale-95"
+              title="Gestion des accès"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+              </svg>
+              <span
+                v-if="pendingRequestsCount > 0"
+                class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-bold flex items-center justify-center shadow-xs"
+              >
+                {{ pendingRequestsCount }}
+              </span>
+            </button>
+
+            <!-- Account Avatar / Menu Button -->
+            <button
+              @click="accountModalOpen = true"
+              class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 border border-slate-200 flex items-center justify-center overflow-hidden transition active:scale-95"
+              title="Mon compte"
+            >
+              <img v-if="currentUser?.photoURL" :src="currentUser.photoURL" alt="Avatar" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+              <span v-else class="text-xs font-bold">{{ userInitials }}</span>
+            </button>
+          </div>
         </div>
 
         <!-- Active Class Switcher (Shown in Programme tab) -->
@@ -779,8 +1107,232 @@
         </div>
       </div>
 
+      <!-- ==================== MODAL: ACCOUNT INFO ==================== -->
+      <div v-if="accountModalOpen" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" @click.self="accountModalOpen = false">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">Mon compte</h3>
+            <button @click="accountModalOpen = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+            <div class="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0 overflow-hidden">
+              <img v-if="currentUser?.photoURL" :src="currentUser.photoURL" alt="Avatar" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+              <span v-else>{{ userInitials }}</span>
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="text-sm font-bold text-slate-900 truncate">{{ currentUser?.displayName || 'Enseignant' }}</p>
+              <p class="text-[11px] text-slate-500 truncate">{{ currentUser?.email }}</p>
+              <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                <span
+                  class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                  :class="isAdmin ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'"
+                >
+                  {{ isAdmin ? 'Administrateur' : 'Enseignant' }}
+                </span>
+                <span
+                  v-if="currentAccessRecord?.teachingSubject"
+                  class="font-ar text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700"
+                >
+                  {{ currentAccessRecord.teachingSubject }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <button
+              v-if="isAdmin"
+              @click="accountModalOpen = false; openAdminModal()"
+              class="w-full py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition flex items-center justify-center gap-2"
+            >
+              <span>Gérer les accès</span>
+              <span v-if="pendingRequestsCount > 0" class="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold">
+                {{ pendingRequestsCount }}
+              </span>
+            </button>
+            <button
+              @click="accountModalOpen = false; signOutUser()"
+              class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition"
+            >
+              Se déconnecter
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: SOLE-ADMIN ACCESS MANAGEMENT ==================== -->
+      <div v-if="adminModal.open && isAdmin" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" @click.self="adminModal.open = false">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+          <div class="px-5 pt-5 pb-3 border-b border-slate-100 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Gestion des accès</h3>
+                <p class="text-[11px] text-slate-500">Approuvez, refusez ou bannissez les comptes enseignants</p>
+              </div>
+              <button @click="adminModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100">
+              <button
+                type="button"
+                @click="adminModal.tab = 'users'"
+                class="py-1.5 rounded-lg text-xs font-semibold transition"
+                :class="adminModal.tab === 'users' ? 'bg-white text-indigo-600 shadow-xs' : 'text-slate-500'"
+              >
+                Comptes ({{ sortedAccessRequests.length }})
+              </button>
+              <button
+                type="button"
+                @click="adminModal.tab = 'banned'"
+                class="py-1.5 rounded-lg text-xs font-semibold transition"
+                :class="adminModal.tab === 'banned' ? 'bg-white text-rose-600 shadow-xs' : 'text-slate-500'"
+              >
+                E-mails bannis ({{ bannedEmails.length }})
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab: Comptes -->
+          <div v-if="adminModal.tab === 'users'" class="flex-1 overflow-y-auto p-4 space-y-2.5">
+            <div v-if="sortedAccessRequests.length === 0" class="text-center py-8 text-xs text-slate-400">
+              Aucune demande d'accès enregistrée.
+            </div>
+            <div
+              v-for="req in sortedAccessRequests"
+              :key="req.uid"
+              class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5"
+            >
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
+                    <img v-if="req.photoUrl" :src="req.photoUrl" alt="" class="w-full h-full object-cover" referrerpolicy="no-referrer" />
+                    <span v-else>{{ getInitials(req.displayName || req.email) }}</span>
+                  </div>
+                  <div class="min-w-0">
+                    <p class="text-xs font-bold text-slate-900 truncate">{{ req.displayName || 'Sans nom' }}</p>
+                    <p class="text-[11px] text-slate-500 truncate">{{ req.email || req.uid }}</p>
+                  </div>
+                </div>
+
+                <span
+                  class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                  :class="req.uid === adminUid
+                    ? 'bg-indigo-100 text-indigo-700'
+                    : req.status === 'approved'
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : req.status === 'rejected'
+                        ? 'bg-rose-100 text-rose-700'
+                        : 'bg-amber-100 text-amber-700'"
+                >
+                  {{ req.uid === adminUid ? 'Admin' : req.status === 'approved' ? 'Approuvé' : req.status === 'rejected' ? 'Refusé' : 'En attente' }}
+                </span>
+              </div>
+
+              <div v-if="req.teachingSubject" class="flex items-center">
+                <span class="font-ar text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700">
+                  {{ req.teachingSubject }}
+                </span>
+              </div>
+
+              <div v-if="req.uid !== adminUid" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <button
+                  v-if="req.status !== 'approved'"
+                  type="button"
+                  @click="setUserAccessDecision(req.uid, 'approved')"
+                  class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition"
+                >
+                  Approuver
+                </button>
+                <button
+                  v-if="req.status !== 'rejected'"
+                  type="button"
+                  @click="setUserAccessDecision(req.uid, 'rejected')"
+                  class="px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-[11px] font-semibold transition"
+                >
+                  Refuser
+                </button>
+                <button
+                  type="button"
+                  @click="confirmDeleteTeacher(req)"
+                  class="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-700 border border-slate-200 text-[11px] font-semibold transition"
+                >
+                  Supprimer
+                </button>
+                <button
+                  v-if="req.email"
+                  type="button"
+                  @click="confirmBanTeacher(req)"
+                  class="px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold transition"
+                >
+                  Bannir
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tab: E-mails bannis -->
+          <div v-else class="flex-1 overflow-y-auto p-4 space-y-3">
+            <form @submit.prevent="banEmailManually()" class="p-3.5 rounded-2xl bg-rose-50/60 border border-rose-200/80 space-y-2.5">
+              <p class="text-[11px] font-bold text-rose-800">Bannir une adresse e-mail manuellement</p>
+              <input
+                v-model="manualBanEmail"
+                type="email"
+                required
+                placeholder="enseignant@exemple.com"
+                class="w-full rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+              />
+              <div class="flex gap-2">
+                <input
+                  v-model="manualBanReason"
+                  type="text"
+                  maxlength="250"
+                  placeholder="Motif (optionnel)"
+                  class="flex-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-rose-500/30"
+                />
+                <button
+                  type="submit"
+                  class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition"
+                >
+                  Bannir
+                </button>
+              </div>
+            </form>
+
+            <div v-if="bannedEmails.length === 0" class="text-center py-6 text-xs text-slate-400">
+              Aucun e-mail banni.
+            </div>
+            <div
+              v-for="ban in bannedEmails"
+              :key="ban.email"
+              class="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2"
+            >
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-900 truncate">{{ ban.email }}</p>
+                <p v-if="ban.reason" class="text-[11px] text-rose-600 truncate">{{ ban.reason }}</p>
+              </div>
+              <button
+                type="button"
+                @click="unbanEmailAddress(ban.email)"
+                class="shrink-0 px-2.5 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold transition"
+              >
+                Débannir
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ==================== MODAL: CONFIRM DELETE ==================== -->
-      <div v-if="deleteModal.open" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" @click.self="deleteModal.open = false">
+      <div v-if="deleteModal.open" class="fixed inset-0 z-[60] bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" @click.self="deleteModal.open = false">
         <div class="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl space-y-4 text-center">
           <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -802,7 +1354,7 @@
               @click="executeDelete()"
               class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition"
             >
-              Supprimer
+              Confirmer
             </button>
           </div>
         </div>
@@ -819,7 +1371,7 @@
       >
         <div
           v-if="toast.visible"
-          class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"
+          class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"
         >
           {{ toast.message }}
         </div>
@@ -828,23 +1380,217 @@
     </div>
   </div>
 
+  <script id="ppt-domain-helpers">
+    (function (root) {
+      const ADMIN_UID = 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1';
+      const TEACHING_SUBJECTS = [
+        'الرياضيات',
+        'اللغة العربية',
+        'اللغة الفرنسية',
+        'اللغة الإنجليزية',
+        'التاريخ والجغرافيا',
+        'العلوم الفيزيائية',
+        'علوم الطبيعة والحياة',
+        'التربية الإسلامية',
+        'الإقتصاد والمناجمنت',
+        'التسيير المحاسبي والمالي',
+        'القانون',
+        'الهندسة المدنية',
+        'الهندسة الميكانيكية',
+        'هندسة الطرائق',
+        'الهندسة الكهربائية',
+        'اللغة الألمانية',
+        'اللغة الإسبانية',
+        'الفلسفة',
+        'اللغة الإيطالية',
+      ];
+
+      function normalizeEmail(email) {
+        return String(email || '').trim().toLowerCase();
+      }
+
+      function resolveGateState({ uid, accessDoc, bannedDoc, cachedAccess, isOnline = true }) {
+        if (!uid) return { state: 'login', isAdmin: false, reason: '' };
+        if (uid === ADMIN_UID) {
+          return { state: 'authenticated', isAdmin: true, reason: '' };
+        }
+        if (bannedDoc) {
+          return {
+            state: 'banned',
+            isAdmin: false,
+            reason: String(bannedDoc.reason || ''),
+          };
+        }
+
+        const effective = accessDoc || (!isOnline && cachedAccess ? cachedAccess : null);
+        if (!effective) {
+          return { state: 'login', isAdmin: false, reason: '' };
+        }
+        if (effective.status === 'rejected') {
+          return { state: 'rejected', isAdmin: false, reason: '' };
+        }
+        const subject = String(effective.teachingSubject || '').trim();
+        if (!subject || !TEACHING_SUBJECTS.includes(subject)) {
+          return { state: 'subject', isAdmin: false, reason: '' };
+        }
+        if (effective.status === 'approved') {
+          return { state: 'authenticated', isAdmin: false, reason: '' };
+        }
+        return { state: 'pending', isAdmin: false, reason: '' };
+      }
+
+      function shouldSeedStarterData({ classesLoaded, nodesLoaded, classesCount, nodesCount }) {
+        return Boolean(classesLoaded && nodesLoaded && classesCount === 0 && nodesCount === 0);
+      }
+
+      function sortAccessRequests(list) {
+        const order = { pending: 0, approved: 1, rejected: 2 };
+        return [...(list || [])].sort((a, b) => {
+          const oa = Object.prototype.hasOwnProperty.call(order, a?.status) ? order[a.status] : 3;
+          const ob = Object.prototype.hasOwnProperty.call(order, b?.status) ? order[b.status] : 3;
+          if (oa !== ob) return oa - ob;
+          return String(a?.email || '').localeCompare(String(b?.email || ''));
+        });
+      }
+
+      function formatAuthError(err) {
+        const code = err?.code || '';
+        const messages = {
+          'auth/popup-closed-by-user': 'Fenêtre de connexion fermée avant validation.',
+          'auth/popup-blocked': 'Fenêtre bloquée par le navigateur. Autorisez les popups ou réessayez.',
+          'auth/operation-not-supported-in-this-environment': 'Connexion Google indisponible en mode file://. Utilisez l\'e-mail.',
+          'auth/invalid-email': 'Adresse e-mail invalide.',
+          'auth/user-disabled': 'Ce compte a été désactivé.',
+          'auth/user-not-found': 'Aucun compte trouvé avec cet e-mail.',
+          'auth/wrong-password': 'Mot de passe incorrect.',
+          'auth/invalid-credential': 'Identifiants e-mail ou mot de passe invalides.',
+          'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse e-mail.',
+          'auth/weak-password': 'Le mot de passe doit contenir au moins 6 caractères.',
+          'auth/too-many-requests': 'Trop de tentatives. Patientez quelques instants.',
+          'auth/network-request-failed': 'Erreur réseau. Vérifiez votre connexion Internet.',
+        };
+        return messages[code] || err?.message || 'Erreur d\'authentification.';
+      }
+
+      function buildClassDoc(cls) {
+        return {
+          id: String(cls.id),
+          name: String(cls.name || '').trim().slice(0, 120),
+          filiere: String(cls.filiere || '').trim().slice(0, 80),
+          createdAt: Number.isFinite(cls.createdAt) ? Math.max(0, Math.trunc(cls.createdAt)) : Date.now(),
+        };
+      }
+
+      function buildNodeDoc(node) {
+        return {
+          id: String(node.id),
+          parentId: node.parentId ? String(node.parentId) : null,
+          type: String(node.type),
+          title: String(node.title || '').trim().slice(0, 200),
+          files: Array.isArray(node.files) ? node.files.slice(0, 25) : [],
+          createdAt: Number.isFinite(node.createdAt) ? Math.max(0, Math.trunc(node.createdAt)) : Date.now(),
+        };
+      }
+
+      function buildProgressDoc(prog) {
+        return {
+          id: String(prog.id),
+          classId: String(prog.classId),
+          seanceId: String(prog.seanceId),
+          status: ['todo', 'in_progress', 'done'].includes(prog.status) ? prog.status : 'todo',
+          note: String(prog.note || '').slice(0, 5000),
+          updatedAt: Number.isFinite(prog.updatedAt) ? Math.max(0, Math.trunc(prog.updatedAt)) : Date.now(),
+        };
+      }
+
+      root.PPTCore = {
+        ADMIN_UID,
+        TEACHING_SUBJECTS,
+        normalizeEmail,
+        resolveGateState,
+        shouldSeedStarterData,
+        sortAccessRequests,
+        formatAuthError,
+        buildClassDoc,
+        buildNodeDoc,
+        buildProgressDoc,
+      };
+    })(typeof window !== 'undefined' ? window : globalThis);
+  </script>
+
   <!-- Application Logic & Firebase Integration -->
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signInWithEmailAndPassword,
+      createUserWithEmailAndPassword,
+      sendPasswordResetEmail,
+      signOut,
+      onAuthStateChanged,
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      updateDoc,
+      deleteDoc,
+      onSnapshot,
+      collection,
+      serverTimestamp,
+      enableIndexedDbPersistence,
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     const { createApp, ref, computed, watch, onMounted } = Vue;
+    const PPTCore = window.PPTCore;
+
+    // Public Firebase Web Config for PPT (replace placeholder values once ppt-ripaire Web App is provisioned)
+    const FIREBASE_CONFIG = {
+      apiKey: "REPLACE_WITH_PPT_API_KEY",
+      authDomain: "ppt-ripaire.firebaseapp.com",
+      projectId: "ppt-ripaire",
+      storageBucket: "ppt-ripaire.firebasestorage.app",
+      messagingSenderId: "REPLACE_WITH_PPT_SENDER_ID",
+      appId: "REPLACE_WITH_PPT_APP_ID",
+    };
+    const PPT_ADMIN_PROXY_URL = "https://ppt-admin-proxy.younes-ouffa.workers.dev";
+    const ACCESS_CACHE_PREFIX = "ppt_access_cache_";
 
     createApp({
       setup() {
+        // --- Auth Gate & Access Control State ---
+        const adminUid = PPTCore.ADMIN_UID;
+        const teachingSubjects = PPTCore.TEACHING_SUBJECTS;
+        const authGateState = ref('loading'); // 'loading' | 'login' | 'subject' | 'pending' | 'rejected' | 'banned' | 'authenticated'
+        const isFileProtocol = window.location.protocol === 'file:';
+        const isOnline = ref(typeof navigator !== 'undefined' ? navigator.onLine : true);
+        const authBusy = ref(false);
+        const authError = ref('');
+        const authInfo = ref('');
+        const emailAuthMode = ref('login');
+        const emailInput = ref('');
+        const passwordInput = ref('');
+        const selectedSubjectDraft = ref('');
+        const currentAccessRecord = ref(null);
+        const bannedReason = ref('');
+        const accountModalOpen = ref(false);
+        const adminModal = ref({ open: false, tab: 'users' });
+        const accessRequests = ref([]);
+        const bannedEmails = ref([]);
+        const manualBanEmail = ref('');
+        const manualBanReason = ref('');
+
         // --- Core UI State ---
         const activeTab = ref('programme');
         const activeClassId = ref(null);
         const currentFolderId = ref(null);
         const selectedSeanceId = ref(null);
         const isLoading = ref(true);
-        const syncStatus = ref('loading'); // 'loading' | 'synced' | 'local'
+        const syncStatus = ref('loading'); // 'loading' | 'synced'
 
         // --- Data Collections ---
         const classes = ref([]);
@@ -856,9 +1602,23 @@
         let db = null;
         let auth = null;
         const currentUser = ref(null);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'suivi-pedagogique-app';
-        let useFirebase = false;
         let seededStarterData = false;
+        let classesLoaded = false;
+        let nodesLoaded = false;
+        let activeSessionUid = null;
+
+        let unsubAccess = null;
+        let unsubBanned = null;
+        let unsubClasses = null;
+        let unsubNodes = null;
+        let unsubProgress = null;
+        let unsubAdminRequests = null;
+        let unsubAdminBanned = null;
+
+        const isAdmin = computed(() => Boolean(currentUser.value && currentUser.value.uid === adminUid));
+        const sortedAccessRequests = computed(() => PPTCore.sortAccessRequests(accessRequests.value));
+        const pendingRequestsCount = computed(() => accessRequests.value.filter(r => r.status === 'pending').length);
+        const userInitials = computed(() => getInitials(currentUser.value?.displayName || currentUser.value?.email || 'P'));
 
         // --- Drafts & Modals ---
         const noteDraft = ref('');
@@ -907,17 +1667,25 @@
           }, 2600);
         }
 
+        function getInitials(label) {
+          const clean = String(label || '').trim();
+          if (!clean) return 'U';
+          const parts = clean.split(/\s+/).filter(Boolean);
+          if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+          return clean.slice(0, 2).toUpperCase();
+        }
+
         // --- Helper: ID generator ---
         function genId(prefix = 'id') {
           return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         }
 
-        // --- Firestore Path Helper (Strict Rule 1) ---
+        // --- Firestore Path Helper ---
         function userCollection(colName) {
-          return collection(db, 'artifacts', appId, 'users', currentUser.value.uid, colName);
+          return collection(db, 'users', currentUser.value.uid, colName);
         }
         function userDoc(colName, docId) {
-          return doc(db, 'artifacts', appId, 'users', currentUser.value.uid, colName, docId);
+          return doc(db, 'users', currentUser.value.uid, colName, docId);
         }
 
         // --- Computed: Hierarchy & Navigation ---
@@ -1110,17 +1878,13 @@
         }
 
         async function persistNode(nodeObj) {
-          if (useFirebase && currentUser.value) {
-            try {
-              await setDoc(userDoc('nodes', nodeObj.id), nodeObj);
-            } catch (e) {
-              console.error('Error saving node:', e);
-              showToast('Erreur de synchronisation');
-            }
-          } else {
-            const idx = nodes.value.findIndex(n => n.id === nodeObj.id);
-            if (idx >= 0) nodes.value[idx] = nodeObj;
-            else nodes.value.push(nodeObj);
+          if (!db || !currentUser.value) return;
+          try {
+            const payload = PPTCore.buildNodeDoc(nodeObj);
+            await setDoc(userDoc('nodes', payload.id), payload);
+          } catch (e) {
+            console.error('Error saving node:', e);
+            showToast('Erreur de synchronisation');
           }
         }
 
@@ -1144,12 +1908,10 @@
                 }
               }
 
-              if (useFirebase && currentUser.value) {
+              if (db && currentUser.value) {
                 for (const id of toDelete) {
                   await deleteDoc(userDoc('nodes', id));
                 }
-              } else {
-                nodes.value = nodes.value.filter(n => !toDelete.includes(n.id));
               }
               if (toDelete.includes(selectedSeanceId.value)) selectedSeanceId.value = null;
               if (toDelete.includes(currentFolderId.value)) currentFolderId.value = null;
@@ -1187,16 +1949,13 @@
         }
 
         async function persistClass(clsObj) {
-          if (useFirebase && currentUser.value) {
-            try {
-              await setDoc(userDoc('classes', clsObj.id), clsObj);
-            } catch (e) {
-              console.error('Error saving class:', e);
-            }
-          } else {
-            const idx = classes.value.findIndex(c => c.id === clsObj.id);
-            if (idx >= 0) classes.value[idx] = clsObj;
-            else classes.value.push(clsObj);
+          if (!db || !currentUser.value) return;
+          try {
+            const payload = PPTCore.buildClassDoc(clsObj);
+            await setDoc(userDoc('classes', payload.id), payload);
+          } catch (e) {
+            console.error('Error saving class:', e);
+            showToast('Erreur de sauvegarde');
           }
         }
 
@@ -1206,13 +1965,11 @@
             title: `Supprimer ${cls.name} ?`,
             message: 'La progression associée à cette classe sera supprimée. Le programme partagé reste intact.',
             onConfirm: async () => {
-              if (useFirebase && currentUser.value) {
+              if (db && currentUser.value) {
                 await deleteDoc(userDoc('classes', cls.id));
-              } else {
-                classes.value = classes.value.filter(c => c.id !== cls.id);
               }
               if (activeClassId.value === cls.id) {
-                activeClassId.value = classes.value[0]?.id || null;
+                activeClassId.value = classes.value.find(c => c.id !== cls.id)?.id || null;
               }
               showToast('Classe supprimée');
             },
@@ -1228,20 +1985,16 @@
 
         // --- Progress Updates (Independent per class) ---
         async function persistProgress(classId, seanceId, updates) {
-          if (!classId || !seanceId) return;
+          if (!classId || !seanceId || !db || !currentUser.value) return;
           const key = `${classId}_${seanceId}`;
           const prev = progressMap.value[key] || { id: key, classId, seanceId, status: 'todo', note: '' };
-          const next = { ...prev, ...updates, updatedAt: Date.now() };
+          const next = PPTCore.buildProgressDoc({ ...prev, ...updates, id: key, classId, seanceId, updatedAt: Date.now() });
 
-          if (useFirebase && currentUser.value) {
-            try {
-              await setDoc(userDoc('progress', key), next);
-            } catch (e) {
-              console.error('Error saving progress:', e);
-              showToast('Erreur de sauvegarde');
-            }
-          } else {
-            progressMap.value = { ...progressMap.value, [key]: next };
+          try {
+            await setDoc(userDoc('progress', key), next);
+          } catch (e) {
+            console.error('Error saving progress:', e);
+            showToast('Erreur de sauvegarde');
           }
         }
 
@@ -1421,101 +2174,609 @@
           activeClassId.value = starterClasses[0].id;
         }
 
-        // --- Initialize Firebase & Listeners ---
-        onMounted(async () => {
+        // --- Access Cache Helpers (Offline Support for Approved Users) ---
+        function readAccessCache(uid) {
           try {
-            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-              const firebaseConfig = JSON.parse(__firebase_config);
-              const app = initializeApp(firebaseConfig);
-              db = getFirestore(app);
-              auth = getAuth(app);
+            const raw = localStorage.getItem(ACCESS_CACHE_PREFIX + uid);
+            return raw ? JSON.parse(raw) : null;
+          } catch {
+            return null;
+          }
+        }
 
-              // RULE 3: Authenticate FIRST before any Firestore queries
-              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                currentUser.value = cred.user;
-              } else {
-                const cred = await signInAnonymously(auth);
-                currentUser.value = cred.user;
-              }
+        function writeAccessCache(uid, data) {
+          try {
+            if (!uid || !data) return;
+            localStorage.setItem(ACCESS_CACHE_PREFIX + uid, JSON.stringify({
+              uid: data.uid,
+              status: data.status,
+              role: data.role,
+              teachingSubject: data.teachingSubject || '',
+            }));
+          } catch {}
+        }
 
-              useFirebase = true;
-              let classesLoaded = false;
-              let nodesLoaded = false;
+        function clearAccessCache(uid) {
+          try {
+            if (uid) localStorage.removeItem(ACCESS_CACHE_PREFIX + uid);
+          } catch {}
+        }
 
-              const checkSeed = async () => {
-                if (classesLoaded && nodesLoaded) {
-                  isLoading.value = false;
-                  syncStatus.value = 'synced';
-                  if (classes.value.length === 0 && nodes.value.length === 0) {
-                    await seedInitialData();
-                  } else if (!activeClassId.value && classes.value.length > 0) {
-                    activeClassId.value = classes.value[0].id;
-                  }
-                }
-              };
+        // --- Listener Cleanup ---
+        function clearDataListeners() {
+          if (unsubClasses) { unsubClasses(); unsubClasses = null; }
+          if (unsubNodes) { unsubNodes(); unsubNodes = null; }
+          if (unsubProgress) { unsubProgress(); unsubProgress = null; }
+        }
 
-              // Simple collection listeners (RULE 2: no compound queries)
-              onSnapshot(
-                userCollection('classes'),
-                (snap) => {
-                  classes.value = snap.docs.map(d => d.data()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                  if (!activeClassId.value && classes.value.length > 0) {
-                    activeClassId.value = classes.value[0].id;
-                  }
-                  classesLoaded = true;
-                  checkSeed();
-                },
-                (err) => {
-                  console.error('Classes snapshot error:', err);
-                  syncStatus.value = 'local';
-                  isLoading.value = false;
-                }
-              );
+        function clearAccessListeners() {
+          if (unsubAccess) { unsubAccess(); unsubAccess = null; }
+          if (unsubBanned) { unsubBanned(); unsubBanned = null; }
+        }
 
-              onSnapshot(
-                userCollection('nodes'),
-                (snap) => {
-                  nodes.value = snap.docs.map(d => d.data());
-                  nodesLoaded = true;
-                  checkSeed();
-                },
-                (err) => {
-                  console.error('Nodes snapshot error:', err);
-                }
-              );
+        function clearAdminListeners() {
+          if (unsubAdminRequests) { unsubAdminRequests(); unsubAdminRequests = null; }
+          if (unsubAdminBanned) { unsubAdminBanned(); unsubAdminBanned = null; }
+        }
 
-              onSnapshot(
-                userCollection('progress'),
-                (snap) => {
-                  const map = {};
-                  snap.docs.forEach(d => {
-                    map[d.id] = d.data();
-                  });
-                  progressMap.value = map;
-                  if (selectedSeanceId.value && activeClassId.value) {
-                    noteDraft.value = map[`${activeClassId.value}_${selectedSeanceId.value}`]?.note || '';
-                  }
-                },
-                (err) => {
-                  console.error('Progress snapshot error:', err);
-                }
-              );
+        function resetSessionState() {
+          clearDataListeners();
+          clearAccessListeners();
+          clearAdminListeners();
+          activeSessionUid = null;
+          seededStarterData = false;
+          classesLoaded = false;
+          nodesLoaded = false;
+          classes.value = [];
+          nodes.value = [];
+          progressMap.value = {};
+          activeClassId.value = null;
+          currentFolderId.value = null;
+          selectedSeanceId.value = null;
+          currentAccessRecord.value = null;
+          bannedReason.value = '';
+          selectedSubjectDraft.value = '';
+          accountModalOpen.value = false;
+          adminModal.value.open = false;
+          accessRequests.value = [];
+          bannedEmails.value = [];
+          isLoading.value = true;
+          syncStatus.value = 'loading';
+        }
+
+        // --- Auth Actions ---
+        async function signInWithGoogle() {
+          if (!auth) return;
+          authError.value = '';
+          authInfo.value = '';
+          if (isFileProtocol) {
+            authError.value = 'La connexion Google nécessite http:// ou https://. Utilisez la connexion par e-mail.';
+            return;
+          }
+          authBusy.value = true;
+          try {
+            const provider = new GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            await signInWithPopup(auth, provider);
+          } catch (err) {
+            authError.value = PPTCore.formatAuthError(err);
+          } finally {
+            authBusy.value = false;
+          }
+        }
+
+        async function submitEmailAuth() {
+          if (!auth) return;
+          authError.value = '';
+          authInfo.value = '';
+          const email = emailInput.value.trim();
+          const password = passwordInput.value;
+          if (!email || !password) return;
+
+          authBusy.value = true;
+          try {
+            if (emailAuthMode.value === 'register') {
+              await createUserWithEmailAndPassword(auth, email, password);
             } else {
-              // Fallback if running outside Firebase environment
-              syncStatus.value = 'local';
-              await seedInitialData();
-              isLoading.value = false;
+              await signInWithEmailAndPassword(auth, email, password);
+            }
+            passwordInput.value = '';
+          } catch (err) {
+            authError.value = PPTCore.formatAuthError(err);
+          } finally {
+            authBusy.value = false;
+          }
+        }
+
+        async function sendPasswordReset() {
+          if (!auth) return;
+          authError.value = '';
+          authInfo.value = '';
+          const email = emailInput.value.trim();
+          if (!email) {
+            authError.value = 'Saisissez votre adresse e-mail ci-dessus pour recevoir le lien de réinitialisation.';
+            return;
+          }
+          authBusy.value = true;
+          try {
+            await sendPasswordResetEmail(auth, email);
+            authInfo.value = `Un e-mail de réinitialisation a été envoyé à ${email}.`;
+          } catch (err) {
+            authError.value = PPTCore.formatAuthError(err);
+          } finally {
+            authBusy.value = false;
+          }
+        }
+
+        async function signOutUser() {
+          if (!auth) {
+            resetSessionState();
+            authGateState.value = 'login';
+            return;
+          }
+          const uid = currentUser.value?.uid;
+          try {
+            await signOut(auth);
+            if (uid) clearAccessCache(uid);
+          } catch (err) {
+            showToast(err?.message || 'Erreur lors de la déconnexion');
+          }
+        }
+
+        // --- Access Gate & Onboarding ---
+        async function ensureAccessRecord(user) {
+          const isSoleAdmin = user.uid === adminUid;
+          const reqRef = doc(db, 'access_requests', user.uid);
+          try {
+            const snap = await getDoc(reqRef);
+            if (!snap.exists()) {
+              const payload = {
+                uid: user.uid,
+                email: String(user.email || '').slice(0, 254),
+                displayName: String(user.displayName || '').slice(0, 120),
+                photoUrl: String(user.photoURL || '').slice(0, 500),
+                status: isSoleAdmin ? 'approved' : 'pending',
+                role: isSoleAdmin ? 'admin' : 'teacher',
+                teachingSubject: '',
+                requestedAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
+              };
+              await setDoc(reqRef, payload);
+              return payload;
+            }
+            const data = snap.data();
+            if (isSoleAdmin && (data.status !== 'approved' || data.role !== 'admin')) {
+              await updateDoc(reqRef, { status: 'approved', role: 'admin', updatedAt: serverTimestamp() });
+              return { ...data, status: 'approved', role: 'admin' };
+            }
+            return data;
+          } catch (err) {
+            console.error('ensureAccessRecord error:', err);
+            return null;
+          }
+        }
+
+        async function submitTeachingSubject() {
+          if (!db || !currentUser.value || !selectedSubjectDraft.value) return;
+          authBusy.value = true;
+          try {
+            await updateDoc(doc(db, 'access_requests', currentUser.value.uid), {
+              teachingSubject: selectedSubjectDraft.value,
+              updatedAt: serverTimestamp(),
+            });
+            showToast('Matière enregistrée');
+          } catch (err) {
+            console.error('submitTeachingSubject error:', err);
+            showToast('Erreur lors de l\'enregistrement de la matière');
+          } finally {
+            authBusy.value = false;
+          }
+        }
+
+        async function refreshUserAccess() {
+          if (!db || !currentUser.value) return;
+          try {
+            const snap = await getDoc(doc(db, 'access_requests', currentUser.value.uid));
+            if (snap.exists()) {
+              currentAccessRecord.value = snap.data();
+              evaluateCurrentGate(currentUser.value, snap.data(), null);
             }
           } catch (err) {
-            console.error('Init error:', err);
-            syncStatus.value = 'local';
-            await seedInitialData();
-            isLoading.value = false;
+            showToast('Impossible de vérifier le statut pour le moment');
+          }
+        }
+
+        function evaluateCurrentGate(user, accessDoc, bannedDoc) {
+          if (!user || currentUser.value?.uid !== user.uid) return;
+          const cached = readAccessCache(user.uid);
+          const result = PPTCore.resolveGateState({
+            uid: user.uid,
+            accessDoc,
+            bannedDoc,
+            cachedAccess: cached,
+            isOnline: isOnline.value,
+          });
+
+          bannedReason.value = result.reason || '';
+          if (accessDoc && result.state === 'authenticated') {
+            writeAccessCache(user.uid, accessDoc);
+          } else if (result.state === 'banned' || result.state === 'rejected') {
+            clearAccessCache(user.uid);
+          }
+
+          authGateState.value = result.state;
+          if (result.state === 'authenticated') {
+            activateAuthenticatedWorkspace(user);
+          } else {
+            clearDataListeners();
+            clearAdminListeners();
+            activeSessionUid = null;
+          }
+        }
+
+        function attachUserDataListeners(uid) {
+          clearDataListeners();
+          classesLoaded = false;
+          nodesLoaded = false;
+          seededStarterData = false;
+          isLoading.value = true;
+          syncStatus.value = 'loading';
+
+          const checkSeed = async () => {
+            if (classesLoaded && nodesLoaded) {
+              isLoading.value = false;
+              syncStatus.value = 'synced';
+              if (PPTCore.shouldSeedStarterData({
+                classesLoaded,
+                nodesLoaded,
+                classesCount: classes.value.length,
+                nodesCount: nodes.value.length,
+              })) {
+                await seedInitialData();
+              } else if (!activeClassId.value && classes.value.length > 0) {
+                activeClassId.value = classes.value[0].id;
+              }
+            }
+          };
+
+          unsubClasses = onSnapshot(
+            collection(db, 'users', uid, 'classes'),
+            (snap) => {
+              classes.value = snap.docs.map(d => d.data()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              if (!activeClassId.value && classes.value.length > 0) {
+                activeClassId.value = classes.value[0].id;
+              }
+              classesLoaded = true;
+              checkSeed();
+            },
+            (err) => {
+              console.error('Classes snapshot error:', err);
+              isLoading.value = false;
+            }
+          );
+
+          unsubNodes = onSnapshot(
+            collection(db, 'users', uid, 'nodes'),
+            (snap) => {
+              nodes.value = snap.docs.map(d => d.data());
+              nodesLoaded = true;
+              checkSeed();
+            },
+            (err) => {
+              console.error('Nodes snapshot error:', err);
+            }
+          );
+
+          unsubProgress = onSnapshot(
+            collection(db, 'users', uid, 'progress'),
+            (snap) => {
+              const map = {};
+              snap.docs.forEach(d => {
+                map[d.id] = d.data();
+              });
+              progressMap.value = map;
+              if (selectedSeanceId.value && activeClassId.value) {
+                noteDraft.value = map[`${activeClassId.value}_${selectedSeanceId.value}`]?.note || '';
+              }
+            },
+            (err) => {
+              console.error('Progress snapshot error:', err);
+            }
+          );
+        }
+
+        function startAdminWatchers() {
+          clearAdminListeners();
+          unsubAdminRequests = onSnapshot(
+            collection(db, 'access_requests'),
+            (snap) => {
+              accessRequests.value = snap.docs.map(d => d.data());
+            },
+            (err) => console.error('Admin requests watch error:', err)
+          );
+          unsubAdminBanned = onSnapshot(
+            collection(db, 'banned_emails'),
+            (snap) => {
+              bannedEmails.value = snap.docs.map(d => d.data());
+            },
+            (err) => console.error('Admin banned watch error:', err)
+          );
+        }
+
+        function activateAuthenticatedWorkspace(user) {
+          if (activeSessionUid === user.uid) return;
+          activeSessionUid = user.uid;
+          attachUserDataListeners(user.uid);
+          if (user.uid === adminUid) {
+            startAdminWatchers();
+          } else {
+            clearAdminListeners();
+          }
+        }
+
+        function watchUserAccess(user) {
+          clearAccessListeners();
+          let latestAccess = currentAccessRecord.value;
+          let latestBan = null;
+          let sawAccessRecord = Boolean(latestAccess);
+
+          const emailKey = PPTCore.normalizeEmail(user.email);
+          if (emailKey && user.uid !== adminUid) {
+            unsubBanned = onSnapshot(
+              doc(db, 'banned_emails', emailKey),
+              (snap) => {
+                latestBan = snap.exists() ? snap.data() : null;
+                evaluateCurrentGate(user, latestAccess, latestBan);
+              },
+              (err) => console.error('Banned watcher error:', err)
+            );
+          }
+
+          unsubAccess = onSnapshot(
+            doc(db, 'access_requests', user.uid),
+            async (snap) => {
+              if (!snap.exists()) {
+                if (sawAccessRecord && user.uid !== adminUid && !latestBan) {
+                  clearAccessCache(user.uid);
+                  await signOutUser();
+                  authError.value = 'Votre compte a été supprimé par l\'administrateur.';
+                  return;
+                }
+                latestAccess = null;
+              } else {
+                sawAccessRecord = true;
+                latestAccess = snap.data();
+                currentAccessRecord.value = latestAccess;
+              }
+              evaluateCurrentGate(user, latestAccess, latestBan);
+            },
+            (err) => {
+              console.error('Access watcher error:', err);
+              evaluateCurrentGate(user, latestAccess, latestBan);
+            }
+          );
+        }
+
+        // --- Sole-Admin Actions ---
+        function openAdminModal() {
+          if (!isAdmin.value) return;
+          adminModal.value.open = true;
+        }
+
+        async function setUserAccessDecision(uid, status) {
+          if (!isAdmin.value || !uid || uid === adminUid) return;
+          try {
+            await updateDoc(doc(db, 'access_requests', uid), {
+              status,
+              updatedAt: serverTimestamp(),
+            });
+            showToast(status === 'approved' ? 'Compte approuvé' : 'Accès refusé');
+          } catch (err) {
+            console.error('setUserAccessDecision error:', err);
+            showToast('Erreur lors de la mise à jour');
+          }
+        }
+
+        async function purgeTeacherRecords(uid) {
+          if (!isAdmin.value || !uid || uid === adminUid) return;
+          const cols = ['classes', 'nodes', 'progress'];
+          for (const col of cols) {
+            const snap = await getDocs(collection(db, 'users', uid, col));
+            if (!snap.empty) {
+              await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+            }
+          }
+          await deleteDoc(doc(db, 'access_requests', uid)).catch(() => {});
+
+          try {
+            const idToken = await currentUser.value?.getIdToken();
+            if (idToken) {
+              await fetch(`${PPT_ADMIN_PROXY_URL}/admin/delete-user`, {
+                method: 'POST',
+                headers: {
+                  'Authorization': `Bearer ${idToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ uid }),
+              });
+            }
+          } catch (_) {}
+
+          clearAccessCache(uid);
+        }
+
+        function confirmDeleteTeacher(req) {
+          if (!isAdmin.value || !req?.uid || req.uid === adminUid) return;
+          const label = req.displayName || req.email || req.uid;
+          deleteModal.value = {
+            open: true,
+            title: `Supprimer ${label} ?`,
+            message: 'Toutes les classes, séances, documents, progressions et l\'accès de cet enseignant seront supprimés définitivement.',
+            onConfirm: async () => {
+              try {
+                await purgeTeacherRecords(req.uid);
+                showToast('Compte enseignant supprimé');
+              } catch (err) {
+                console.error('confirmDeleteTeacher error:', err);
+                showToast('Erreur lors de la suppression');
+              }
+            },
+          };
+        }
+
+        async function banEmailDefinitively(emailKey, uid, displayName, reason) {
+          if (!isAdmin.value || !emailKey) return;
+          await setDoc(doc(db, 'banned_emails', emailKey), {
+            email: emailKey,
+            displayName: String(displayName || '').slice(0, 120),
+            originalUid: String(uid || '').slice(0, 128),
+            reason: String(reason || '').slice(0, 250),
+            bannedByUid: currentUser.value.uid,
+            bannedAt: serverTimestamp(),
+          });
+          if (uid && uid !== adminUid) {
+            await purgeTeacherRecords(uid);
+          }
+        }
+
+        function confirmBanTeacher(req) {
+          if (!isAdmin.value || !req?.email || req.uid === adminUid) return;
+          const emailKey = PPTCore.normalizeEmail(req.email);
+          deleteModal.value = {
+            open: true,
+            title: `Bannir ${emailKey} ?`,
+            message: 'Ses données seront purgées et cette adresse e-mail ne pourra plus jamais accéder à PPT.',
+            onConfirm: async () => {
+              try {
+                await banEmailDefinitively(emailKey, req.uid, req.displayName, 'Banni par l\'administrateur');
+                showToast('E-mail banni définitivement');
+              } catch (err) {
+                console.error('confirmBanTeacher error:', err);
+                showToast('Erreur lors du bannissement');
+              }
+            },
+          };
+        }
+
+        async function banEmailManually() {
+          if (!isAdmin.value) return;
+          const emailKey = PPTCore.normalizeEmail(manualBanEmail.value);
+          if (!emailKey || !emailKey.includes('@')) {
+            showToast('Adresse e-mail invalide');
+            return;
+          }
+          if (emailKey === PPTCore.normalizeEmail(currentUser.value?.email)) {
+            showToast('Impossible de bannir votre propre e-mail administrateur');
+            return;
+          }
+          const matchingReq = accessRequests.value.find(r => PPTCore.normalizeEmail(r.email) === emailKey);
+          try {
+            await banEmailDefinitively(
+              emailKey,
+              matchingReq?.uid || '',
+              matchingReq?.displayName || '',
+              manualBanReason.value.trim() || 'Banni par l\'administrateur'
+            );
+            manualBanEmail.value = '';
+            manualBanReason.value = '';
+            showToast('E-mail banni');
+          } catch (err) {
+            console.error('banEmailManually error:', err);
+            showToast('Erreur lors du bannissement');
+          }
+        }
+
+        async function unbanEmailAddress(emailKey) {
+          if (!isAdmin.value || !emailKey) return;
+          try {
+            await deleteDoc(doc(db, 'banned_emails', emailKey));
+            showToast('E-mail débanni');
+          } catch (err) {
+            console.error('unbanEmailAddress error:', err);
+            showToast('Erreur lors du débannissement');
+          }
+        }
+
+        // --- Initialize Firebase Auth & Listeners ---
+        onMounted(async () => {
+          window.addEventListener('online', () => { isOnline.value = true; });
+          window.addEventListener('offline', () => { isOnline.value = false; });
+
+          try {
+            if (!FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey.startsWith('REPLACE_WITH_')) {
+              authGateState.value = 'login';
+              authError.value = 'Configuration Firebase PPT en attente de déploiement.';
+              return;
+            }
+
+            const app = initializeApp(FIREBASE_CONFIG);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            enableIndexedDbPersistence(db).catch(() => {});
+
+            onAuthStateChanged(auth, async (user) => {
+              resetSessionState();
+              currentUser.value = user || null;
+
+              if (!user) {
+                authGateState.value = 'login';
+                return;
+              }
+
+              authGateState.value = 'loading';
+              const emailKey = PPTCore.normalizeEmail(user.email);
+              let initialBan = null;
+              if (emailKey && user.uid !== adminUid) {
+                try {
+                  const banSnap = await getDoc(doc(db, 'banned_emails', emailKey));
+                  if (banSnap.exists()) initialBan = banSnap.data();
+                } catch {}
+              }
+
+              if (initialBan) {
+                evaluateCurrentGate(user, null, initialBan);
+                watchUserAccess(user);
+                return;
+              }
+
+              const access = await ensureAccessRecord(user);
+              currentAccessRecord.value = access;
+              evaluateCurrentGate(user, access, null);
+              watchUserAccess(user);
+            });
+          } catch (err) {
+            console.error('Firebase init error:', err);
+            authGateState.value = 'login';
+            authError.value = 'Erreur d\'initialisation Firebase : ' + (err?.message || err);
           }
         });
 
         return {
+          adminUid,
+          teachingSubjects,
+          authGateState,
+          isFileProtocol,
+          isOnline,
+          authBusy,
+          authError,
+          authInfo,
+          emailAuthMode,
+          emailInput,
+          passwordInput,
+          selectedSubjectDraft,
+          currentAccessRecord,
+          bannedReason,
+          accountModalOpen,
+          adminModal,
+          accessRequests,
+          sortedAccessRequests,
+          bannedEmails,
+          pendingRequestsCount,
+          manualBanEmail,
+          manualBanReason,
+          isAdmin,
+          userInitials,
+          currentUser,
           activeTab,
           activeClassId,
           activeClass,
@@ -1540,6 +2801,19 @@
           deleteModal,
           pedagogicalPhases,
           sessionFileUrls,
+          getInitials,
+          signInWithGoogle,
+          submitEmailAuth,
+          sendPasswordReset,
+          signOutUser,
+          submitTeachingSubject,
+          refreshUserAccess,
+          openAdminModal,
+          setUserAccessDecision,
+          confirmDeleteTeacher,
+          confirmBanTeacher,
+          banEmailManually,
+          unbanEmailAddress,
           getSeanceProgress,
           getDescendantSeanceCount,
           getFolderProgress,
