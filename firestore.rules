@@ -1,0 +1,400 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This security rules file assumes the following data structures for
+// project "ppt-ripaire" (Suivi Pédagogique - PPT):
+//
+// Collection path: access_requests
+// Document ID: {uid} (user approval & role record)
+// Fields (8 required on create and update; 1 optional allowed; no extra fields):
+//   - uid: string (required, == uid wildcard, immutable on update, size 1..128) - Firebase Auth UID
+//   - email: string (required key, empty string allowed, size 0..254) - User email address
+//   - displayName: string (required key, empty string allowed, size 0..120) - User display name
+//   - photoUrl: string (required key, empty string allowed, size 0..500) - User avatar URL
+//   - status: string (required, in ['pending', 'approved', 'rejected']) - Approval state
+//   - role: string (required, in ['teacher', 'admin']) - User role (sole admin UID only for 'admin')
+//   - requestedAt: timestamp (required, == request.time on create, immutable on update) - Request creation timestamp
+//   - updatedAt: timestamp (required, == request.time) - Server-assigned update timestamp
+//   - teachingSubject: string (optional, '' or one of 19 allowed Arabic subjects; owner may set once from missing/empty to non-empty) - Teacher's specialty
+//
+// Collection path: banned_emails
+// Document ID: {emailKey} (normalized lowercase email address)
+// Fields (all 6 required on create and update; no extra fields allowed):
+//   - email: string (required, == emailKey, lowercase, size 3..254) - Normalized banned email address
+//   - displayName: string (required key, empty string allowed, size 0..120) - Banned user's display name
+//   - originalUid: string (required key, empty string allowed, size 0..128) - Banned user's original UID
+//   - reason: string (required key, empty string allowed, size 0..250) - Ban reason
+//   - bannedByUid: string (required, == request.auth.uid, size 1..128) - Admin UID who applied the ban
+//   - bannedAt: timestamp (required, == request.time) - Server-assigned ban timestamp
+//
+// Collection path: users/{uid}/classes
+// Document ID: {classId}
+// Fields (all 4 required on create and update; no extra fields allowed):
+//   - id: string (required, == classId wildcard, size 1..128) - Class document identifier
+//   - name: string (required, size 1..120) - Class display name
+//   - filiere: string (required key, empty string allowed, size 0..80) - Academic track / filière
+//   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
+//
+// Collection path: users/{uid}/nodes
+// Document ID: {nodeId} (Trimestre, Projet, Séquence, or Séance)
+// Fields (all 6 required on create and update; no extra fields allowed):
+//   - id: string (required, == nodeId wildcard, size 1..128) - Node document identifier
+//   - parentId: null or string (required key, null or string size 1..128) - Parent node ID
+//   - type: string (required, in ['trimestre', 'projet', 'sequence', 'seance']) - Curriculum hierarchy level
+//   - title: string (required, size 1..200) - Node title
+//   - files: list (required, size <= 25) - Shared pedagogical file attachments metadata/dataUrls
+//   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
+//
+// Collection path: users/{uid}/progress
+// Document ID: {progressId} (typically "${classId}_${seanceId}")
+// Fields (all 6 required on create and update; no extra fields allowed):
+//   - id: string (required, == progressId wildcard, size 1..256) - Progress document identifier
+//   - classId: string (required, size 1..128, immutable on update) - Target class ID
+//   - seanceId: string (required, size 1..128, immutable on update) - Target séance ID
+//   - status: string (required, in ['todo', 'in_progress', 'done']) - Completion status for this class
+//   - note: string (required key, empty string allowed, size 0..5000) - Stopping-point note
+//   - updatedAt: int (required, >= 0) - Client update timestamp (ms)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource path identified by userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create (when a uid field is present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update (when a uid field is present)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string type and character length bounds
+    function validStringLength(value, minLen, maxLen) {
+      return value is string &&
+        value.size() >= minLen &&
+        value.size() <= maxLen;
+    }
+
+    // Validate non-negative integer
+    function isNonNegativeInt(value) {
+      return value is int && value >= 0;
+    }
+
+    // Validate that a list is a list and enforces size limits
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // Validate that a timestamp was set via FieldValue.serverTimestamp()
+    function isServerTimestamp(value) {
+      return value is timestamp && value == request.time;
+    }
+
+    // Sole hardcoded admin (two-role model: admin and teacher only; no delegated admins)
+    function isAdmin() {
+      return isAuthenticated() && request.auth.uid == 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1';
+    }
+
+    // Check if the authenticated user is banned via normalized email (sole admin is exempt)
+    function isBannedUser() {
+      return isAuthenticated() &&
+        request.auth.uid != 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        exists(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower()));
+    }
+
+    // Check if the authenticated user is approved (sole admin is always approved; banned users are never approved)
+    function isApprovedUser() {
+      return isAuthenticated() && (
+        isAdmin() ||
+        (
+          !isBannedUser() &&
+          exists(/databases/$(database)/documents/access_requests/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/access_requests/$(request.auth.uid)).data.status == 'approved'
+        )
+      );
+    }
+
+    // Validate teachingSubject value (empty string or one of 19 allowed Arabic specialties)
+    function isValidTeachingSubjectValue(val) {
+      let allowedSubjects = [
+        'الرياضيات',
+        'اللغة العربية',
+        'اللغة الفرنسية',
+        'اللغة الإنجليزية',
+        'التاريخ والجغرافيا',
+        'العلوم الفيزيائية',
+        'علوم الطبيعة والحياة',
+        'التربية الإسلامية',
+        'الإقتصاد والمناجمنت',
+        'التسيير المحاسبي والمالي',
+        'القانون',
+        'الهندسة المدنية',
+        'الهندسة الميكانيكية',
+        'هندسة الطرائق',
+        'الهندسة الكهربائية',
+        'اللغة الألمانية',
+        'اللغة الإسبانية',
+        'الفلسفة',
+        'اللغة الإيطالية'
+      ];
+      return val is string && (val == '' || val in allowedSubjects);
+    }
+
+    // Validate non-empty teachingSubject selection from the allowed subjects list
+    function isNonEmptyTeachingSubject(val) {
+      return val is string && val != '' && isValidTeachingSubjectValue(val);
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidAccessRequest(data, uid) {
+      let requiredFields = [
+        'uid',
+        'email',
+        'displayName',
+        'photoUrl',
+        'status',
+        'role',
+        'requestedAt',
+        'updatedAt'
+      ];
+      let allowedFields = [
+        'uid',
+        'email',
+        'displayName',
+        'photoUrl',
+        'status',
+        'role',
+        'requestedAt',
+        'updatedAt',
+        'teachingSubject'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.uid, 1, 128) &&
+        data.uid == uid &&
+        validStringLength(data.email, 0, 254) &&
+        validStringLength(data.displayName, 0, 120) &&
+        validStringLength(data.photoUrl, 0, 500) &&
+        data.status is string &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.role is string &&
+        data.role in ['teacher', 'admin'] &&
+        data.requestedAt is timestamp &&
+        isServerTimestamp(data.updatedAt) &&
+        (!('teachingSubject' in data) || isValidTeachingSubjectValue(data.teachingSubject));
+    }
+
+    function isValidBannedEmail(data, emailKey) {
+      let allowedFields = [
+        'email',
+        'displayName',
+        'originalUid',
+        'reason',
+        'bannedByUid',
+        'bannedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.email, 3, 254) &&
+        data.email == emailKey &&
+        data.email == data.email.lower() &&
+        validStringLength(data.displayName, 0, 120) &&
+        validStringLength(data.originalUid, 0, 128) &&
+        validStringLength(data.reason, 0, 250) &&
+        validStringLength(data.bannedByUid, 1, 128) &&
+        data.bannedByUid == request.auth.uid &&
+        isServerTimestamp(data.bannedAt);
+    }
+
+    function isValidClassDoc(data, classId) {
+      let allowedFields = [
+        'id',
+        'name',
+        'filiere',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == classId &&
+        validStringLength(data.name, 1, 120) &&
+        validStringLength(data.filiere, 0, 80) &&
+        isNonNegativeInt(data.createdAt);
+    }
+
+    function isValidNodeDoc(data, nodeId) {
+      let allowedFields = [
+        'id',
+        'parentId',
+        'type',
+        'title',
+        'files',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == nodeId &&
+        (data.parentId == null || validStringLength(data.parentId, 1, 128)) &&
+        data.type is string &&
+        data.type in ['trimestre', 'projet', 'sequence', 'seance'] &&
+        validStringLength(data.title, 1, 200) &&
+        isValidList(data.files, 25) &&
+        isNonNegativeInt(data.createdAt);
+    }
+
+    function isValidProgressDoc(data, progressId) {
+      let allowedFields = [
+        'id',
+        'classId',
+        'seanceId',
+        'status',
+        'note',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.id, 1, 256) &&
+        data.id == progressId &&
+        validStringLength(data.classId, 1, 128) &&
+        validStringLength(data.seanceId, 1, 128) &&
+        data.status is string &&
+        data.status in ['todo', 'in_progress', 'done'] &&
+        validStringLength(data.note, 0, 5000) &&
+        isNonNegativeInt(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection & Document Rules
+    // ===============================================================
+
+    // Definitive email ban records (document ID is normalized lowercase email)
+    match /banned_emails/{emailKey} {
+      allow read: if isAdmin() || (
+        isAuthenticated() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == emailKey
+      );
+      allow create: if isAdmin() && isValidBannedEmail(request.resource.data, emailKey);
+      allow update: if isAdmin() && isValidBannedEmail(request.resource.data, emailKey);
+      allow delete: if isAdmin();
+    }
+
+    // User access request and approval records
+    match /access_requests/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if (
+        isAdmin() &&
+        isValidAccessRequest(request.resource.data, uid) &&
+        request.resource.data.requestedAt == request.time
+      ) || (
+        isOwner(uid) &&
+        uidUnchanged() &&
+        !isBannedUser() &&
+        isValidAccessRequest(request.resource.data, uid) &&
+        request.resource.data.status == 'pending' &&
+        request.resource.data.role == 'teacher' &&
+        request.resource.data.requestedAt == request.time
+      );
+      allow update: if (
+        isAdmin() &&
+        uidNotModified() &&
+        isValidAccessRequest(request.resource.data, uid) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.requestedAt == resource.data.requestedAt &&
+        (uid == 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' || request.resource.data.role == 'teacher')
+      ) || (
+        isOwner(uid) &&
+        uidNotModified() &&
+        !isBannedUser() &&
+        (!('teachingSubject' in resource.data) || resource.data.teachingSubject == '') &&
+        isValidAccessRequest(request.resource.data, uid) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['teachingSubject', 'updatedAt']) &&
+        isNonEmptyTeachingSubject(request.resource.data.teachingSubject) &&
+        request.resource.data.uid == resource.data.uid &&
+        request.resource.data.requestedAt == resource.data.requestedAt &&
+        request.resource.data.status == resource.data.status &&
+        request.resource.data.role == resource.data.role
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Per-user isolated classes
+    match /users/{uid}/classes/{classId} {
+      allow read, delete: if (isOwner(uid) && isApprovedUser()) || isAdmin();
+      allow create: if isOwner(uid) && isApprovedUser() && isValidClassDoc(request.resource.data, classId);
+      allow update: if isOwner(uid) &&
+        isApprovedUser() &&
+        isValidClassDoc(request.resource.data, classId) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // Per-user isolated curriculum hierarchy nodes (Trimestre -> Projet -> Séquence -> Séance)
+    match /users/{uid}/nodes/{nodeId} {
+      allow read, delete: if (isOwner(uid) && isApprovedUser()) || isAdmin();
+      allow create: if isOwner(uid) && isApprovedUser() && isValidNodeDoc(request.resource.data, nodeId);
+      allow update: if isOwner(uid) &&
+        isApprovedUser() &&
+        isValidNodeDoc(request.resource.data, nodeId) &&
+        request.resource.data.createdAt == resource.data.createdAt;
+    }
+
+    // Per-user isolated per-class séance progress & stopping-point notes
+    match /users/{uid}/progress/{progressId} {
+      allow read, delete: if (isOwner(uid) && isApprovedUser()) || isAdmin();
+      allow create: if isOwner(uid) && isApprovedUser() && isValidProgressDoc(request.resource.data, progressId);
+      allow update: if isOwner(uid) &&
+        isApprovedUser() &&
+        isValidProgressDoc(request.resource.data, progressId) &&
+        request.resource.data.classId == resource.data.classId &&
+        request.resource.data.seanceId == resource.data.seanceId;
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
