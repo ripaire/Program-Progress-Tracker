@@ -1554,23 +1554,717 @@
         });
       }
 
-      function formatAuthError(err) {
+      const MAX_R2_FILE_BYTES = 256 * 1024 * 1024;
+      const MAX_FILES_PER_SEANCE = 25;
+
+      const I18N = {
+        fr: {
+          appTitle: 'Suivi Pédagogique',
+          appTagline: 'Organisez vos cours, fichiers et l\'avancement de chaque classe.',
+          goHomeTooltip: 'Retour à l\'accueil',
+          statusOffline: 'Hors-ligne',
+          statusSynced: 'Synchronisé',
+          statusLoading: 'Chargement...',
+          navProgram: 'Programme',
+          navClasses: 'Classes',
+          navAccess: 'Accès',
+          settingsTooltip: 'Paramètres',
+          storageTooltip: 'Stockage Cloudflare R2',
+          profileTooltip: 'Mon compte',
+          adminTooltip: 'Gestion des accès',
+          levelTrimestre: 'Trimestre',
+          levelProjet: 'Projet',
+          levelSequence: 'Séquence',
+          levelSeance: 'Séance',
+          homeBreadcrumb: 'Accueil',
+          programRootTitle: 'Trimestres',
+          childCountSub: '{count} élément(s)',
+          seanceSingular: 'séance',
+          completedShort: 'terminée(s)',
+          filesCountBadge: '{count} fichier(s)',
+          emptyProgramTitle: 'Aucun élément pour l\'instant',
+          emptyProgramBody: 'Appuyez sur le bouton + en bas à droite pour ajouter : {level}.',
+          fabNewLevel: 'Nouveau : {level}',
+          fabNewClass: 'Nouvelle classe',
+          uploadFilesAction: 'Importer des fichiers',
+          addVideoLinkAction: 'Ajouter un lien vidéo',
+          noClassOption: 'Aucune classe',
+          selectClassLabel: 'Classe active',
+          classesTitle: 'Mes Classes',
+          classesSubtitle: 'Chaque classe suit sa propre progression sur le programme commun.',
+          emptyClassesTitle: 'Aucune classe créée',
+          emptyClassesBody: 'Ajoutez une classe pour suivre son avancement sur les séances.',
+          activeClassBadge: 'Active',
+          activateClassBtn: 'Activer',
+          progressSummaryLabel: 'Progression',
+          filesTitle: 'Fichiers',
+          filesEmpty: 'Aucun fichier ni lien vidéo.',
+          filesHelper: 'Max 256 Mo par fichier · Word, PDF, Excel, PowerPoint, Vidéos',
+          advancementTitle: 'Avancement',
+          stoppingPointPlaceholder: 'Point d\'arrêt (ex. Exercice 3, p. 14)...',
+          lastUpdatedPrefix: 'Mis à jour : {date}',
+          statusTodo: 'À faire',
+          statusInProgress: 'En cours',
+          statusDone: 'Terminé',
+          viewAction: 'Aperçu',
+          downloadAction: 'Télécharger',
+          deleteAction: 'Supprimer',
+          editAction: 'Modifier',
+          openExternalAction: 'Ouvrir le lien',
+          uploadingStatus: 'Envoi {current}/{total} ({percent}%)',
+          viewerLoading: 'Chargement de l\'aperçu...',
+          viewerUnsupportedLegacy: 'L\'aperçu direct dans le navigateur n\'est pas disponible pour ce format binaire ancien (.doc / .ppt). Téléchargez le fichier pour l\'ouvrir.',
+          viewerSocialHint: 'Si la vidéo ne s\'affiche pas, ouvrez-la directement sur la plateforme.',
+          viewerLoadError: 'Impossible de charger l\'aperçu de ce fichier.',
+          closeAction: 'Fermer',
+          cancelAction: 'Annuler',
+          saveAction: 'Enregistrer',
+          createAction: 'Créer',
+          addAction: 'Ajouter',
+          nodeModalNewTitle: 'Ajouter : {level}',
+          nodeModalEditTitle: 'Modifier : {level}',
+          nodeTitleLabel: 'Titre',
+          nodeTitlePlaceholder: 'Ex. Séance 1 - Compréhension',
+          classModalNewTitle: 'Nouvelle classe',
+          classModalEditTitle: 'Modifier la classe',
+          classNameLabel: 'Nom de la classe',
+          classNamePlaceholder: 'Ex. 2AS Scientifique 1',
+          classFiliereLabel: 'Filière / Niveau (optionnel)',
+          classFilierePlaceholder: 'Ex. Sciences Expérimentales',
+          videoModalTitle: 'Ajouter un lien vidéo',
+          videoUrlLabel: 'Lien YouTube, Facebook ou Instagram',
+          videoUrlPlaceholder: 'https://www.youtube.com/watch?v=...',
+          videoTitleLabel: 'Titre de la vidéo (optionnel)',
+          videoTitlePlaceholder: 'Ex. Vidéo explicative',
+          deleteConfirmTitle: 'Confirmer la suppression',
+          deleteNodeConfirmBody: 'Supprimer « {name} » ainsi que tout son contenu et ses fichiers ?',
+          deleteClassConfirmBody: 'Supprimer la classe « {name} » et toute sa progression ?',
+          settingsTitle: 'Paramètres',
+          languageLabel: 'Langue de l\'application',
+          adminSettingsSection: 'Administration globale',
+          customAppNameLabel: 'Nom de l\'application (optionnel)',
+          customAppNamePlaceholder: 'Laisser vide pour le titre par défaut',
+          sharedStorageTitle: 'Stockage Cloudflare R2 partagé',
+          sharedStorageDesc: 'Activé : les clients partagent votre bucket R2 (max 256 Mo). Désactivé : chaque client doit renseigner ses clés R2.',
+          saveAdminSettingsBtn: 'Enregistrer les paramètres globaux',
+          cloudflareByoTitle: 'Stockage personnel Cloudflare R2',
+          cloudflareByoIntro: 'Stockez jusqu\'à 10 Go gratuitement sur votre propre bucket Cloudflare R2 (256 Mo max/fichier). Vos clés sont chiffrées côté serveur.',
+          cfAccountIdLabel: 'ID de compte Cloudflare (32 car. hex)',
+          cfBucketNameLabel: 'Nom du bucket R2',
+          cfAccessKeyLabel: 'R2 Access Key ID',
+          cfSecretKeyLabel: 'R2 Secret Access Key',
+          cfStatusConfigured: 'Connecté ({bucket} · {masked})',
+          cfStatusNotConfigured: 'Aucune clé R2 configurée.',
+          cfDisconnectBtn: 'Supprimer mes clés R2',
+          cfByoRequiredPrompt: 'Le stockage partagé est désactivé. Configurez vos clés Cloudflare R2 pour importer des fichiers.',
+          cfSavedMsg: 'Clés Cloudflare R2 enregistrées.',
+          cfSavedNoCorsMsg: 'Clés enregistrées (pensez à autoriser ripaire.github.io dans CORS si besoin).',
+          cfDeletedMsg: 'Clés R2 supprimées.',
+          accountModalTitle: 'Mon compte',
+          roleAdmin: 'Administrateur',
+          roleTeacher: 'Enseignant',
+          signOutBtn: 'Se déconnecter',
+          switchAccountBtn: 'Changer de compte',
+          authCheckingSession: 'Vérification de votre session...',
+          authFileProtocolWarn: 'Ouverture locale (file://) détectée : la connexion Google nécessite http:// ou https://. Utilisez la connexion par e-mail ci-dessous.',
+          authGoogleBtn: 'Se Connecter avec Google',
+          authEmailSection: 'Connexion par e-mail et mot de passe',
+          authLoginTab: 'Connexion',
+          authRegisterTab: 'Créer un compte',
+          authEmailLabel: 'Adresse e-mail',
+          authPasswordLabel: 'Mot de passe',
+          authSubmitLogin: 'Se connecter & synchroniser',
+          authSubmitRegister: 'Créer mon compte',
+          authForgotPassword: 'Mot de passe oublié ?',
+          authIsolatedData: 'Données isolées & protégées par compte',
+          authSubjectTitle: 'Matière enseignée · المادة',
+          authSubjectSubtitle: 'Choisissez votre spécialité une seule fois avant d\'accéder à la plateforme.',
+          authQuitBtn: 'Quitter',
+          authConfirmContinue: 'Confirmer et continuer',
+          authPendingBadge: 'En attente d\'approbation',
+          authPendingTitle: 'Compte en cours de validation',
+          authPendingBody: 'Votre demande d\'accès a bien été enregistrée. L\'administrateur doit approuver votre compte avant d\'accéder au service.',
+          authPendingAuto: 'L\'accès s\'ouvrira automatiquement dès validation.',
+          authCheckBtn: 'Vérifier',
+          authRejectedTitle: 'Accès non autorisé',
+          authRejectedBody: 'Votre demande d\'accès a été refusée ou suspendue par l\'administrateur.',
+          authBannedBadge: 'Banni définitivement',
+          authBannedTitle: 'Adresse e-mail bannie',
+          authBannedBody: 'Cette adresse e-mail a été bannie définitivement par l\'administrateur.',
+          adminModalTitle: 'Gestion des accès',
+          adminAccountsTab: 'Comptes',
+          adminBansTab: 'Bannis',
+          adminNoRequests: 'Aucune demande d\'enseignant pour l\'instant.',
+          adminNoBans: 'Aucune adresse e-mail bannie.',
+          adminApprove: 'Approuver',
+          adminReject: 'Refuser',
+          adminPurge: 'Purger',
+          adminBan: 'Bannir',
+          adminUnban: 'Débannir',
+          adminBanReasonPlaceholder: 'Motif (optionnel)',
+          adminStatusPending: 'En attente',
+          adminStatusApproved: 'Approuvé',
+          adminStatusRejected: 'Refusé',
+          fileTooLarge256: 'Fichier trop volumineux (max 256 Mo) : {name}',
+          unsupportedFileType: 'Type de fichier non supporté : {name}',
+          emptyFileError: 'Le fichier est vide : {name}',
+          maxFilesReached: 'Maximum 25 fichiers par séance.',
+          invalidVideoLink: 'Lien invalide. Entrez une URL YouTube, Facebook ou Instagram.',
+          toastFilesAdded: '{count} élément(s) ajouté(s).',
+          toastSaved: 'Enregistré.',
+          toastDeleted: 'Supprimé.',
+          toastErrorGeneric: 'Erreur : {message}',
+          toastResetEmailSent: 'E-mail de réinitialisation envoyé.',
+          toastEnterEmailFirst: 'Saisissez d\'abord votre adresse e-mail.',
+          toastVerifyEmailPrompt: 'Compte créé ! Vérifiez votre boîte e-mail puis connectez-vous.',
+          toastTeacherApproved: 'Enseignant approuvé.',
+          toastTeacherRejected: 'Demande refusée.',
+          toastTeacherPurged: 'Compte enseignant purgé.',
+          toastEmailBanned: 'Adresse e-mail bannie définitivement.',
+          toastEmailUnbanned: 'Bannissement levé.',
+        },
+        en: {
+          appTitle: 'Curriculum Tracker',
+          appTagline: 'Organize your lessons, files, and each class\'s progress.',
+          goHomeTooltip: 'Back to home',
+          statusOffline: 'Offline',
+          statusSynced: 'Synced',
+          statusLoading: 'Loading...',
+          navProgram: 'Curriculum',
+          navClasses: 'Classes',
+          navAccess: 'Access',
+          settingsTooltip: 'Settings',
+          storageTooltip: 'Cloudflare R2 Storage',
+          profileTooltip: 'My Account',
+          adminTooltip: 'Access Management',
+          levelTrimestre: 'Term',
+          levelProjet: 'Project',
+          levelSequence: 'Sequence',
+          levelSeance: 'Lesson',
+          homeBreadcrumb: 'Home',
+          programRootTitle: 'Terms',
+          childCountSub: '{count} item(s)',
+          seanceSingular: 'lesson',
+          completedShort: 'completed',
+          filesCountBadge: '{count} file(s)',
+          emptyProgramTitle: 'No items yet',
+          emptyProgramBody: 'Tap the + button at bottom right to add: {level}.',
+          fabNewLevel: 'New {level}',
+          fabNewClass: 'New class',
+          uploadFilesAction: 'Upload files',
+          addVideoLinkAction: 'Add video link',
+          noClassOption: 'No class',
+          selectClassLabel: 'Active class',
+          classesTitle: 'My Classes',
+          classesSubtitle: 'Each class tracks its own progress across your shared curriculum.',
+          emptyClassesTitle: 'No classes yet',
+          emptyClassesBody: 'Add a class to start tracking lesson progress.',
+          activeClassBadge: 'Active',
+          activateClassBtn: 'Select',
+          progressSummaryLabel: 'Progress',
+          filesTitle: 'Files',
+          filesEmpty: 'No files or video links yet.',
+          filesHelper: 'Max 256 MB per file · Word, PDF, Excel, PowerPoint, Videos',
+          advancementTitle: 'Advancement',
+          stoppingPointPlaceholder: 'Stopping point (e.g., Exercise 3, page 14)...',
+          lastUpdatedPrefix: 'Updated: {date}',
+          statusTodo: 'To do',
+          statusInProgress: 'In progress',
+          statusDone: 'Done',
+          viewAction: 'View',
+          downloadAction: 'Download',
+          deleteAction: 'Delete',
+          editAction: 'Edit',
+          openExternalAction: 'Open link',
+          uploadingStatus: 'Uploading {current}/{total} ({percent}%)',
+          viewerLoading: 'Loading preview...',
+          viewerUnsupportedLegacy: 'In-browser preview is unavailable for legacy binary format (.doc / .ppt). Download the file to open it.',
+          viewerSocialHint: 'If the video does not display, open it directly on the source platform.',
+          viewerLoadError: 'Unable to preview this file.',
+          closeAction: 'Close',
+          cancelAction: 'Cancel',
+          saveAction: 'Save',
+          createAction: 'Create',
+          addAction: 'Add',
+          nodeModalNewTitle: 'New {level}',
+          nodeModalEditTitle: 'Edit {level}',
+          nodeTitleLabel: 'Title',
+          nodeTitlePlaceholder: 'e.g., Lesson 1 - Introduction',
+          classModalNewTitle: 'New class',
+          classModalEditTitle: 'Edit class',
+          classNameLabel: 'Class name',
+          classNamePlaceholder: 'e.g., Grade 11 Science 1',
+          classFiliereLabel: 'Track / Level (optional)',
+          classFilierePlaceholder: 'e.g., Experimental Sciences',
+          videoModalTitle: 'Add video link',
+          videoUrlLabel: 'YouTube, Facebook, or Instagram URL',
+          videoUrlPlaceholder: 'https://www.youtube.com/watch?v=...',
+          videoTitleLabel: 'Video title (optional)',
+          videoTitlePlaceholder: 'e.g., Walkthrough video',
+          deleteConfirmTitle: 'Confirm deletion',
+          deleteNodeConfirmBody: 'Delete "{name}" and all nested lessons and files?',
+          deleteClassConfirmBody: 'Delete class "{name}" and all its progress records?',
+          settingsTitle: 'Settings',
+          languageLabel: 'Application language',
+          adminSettingsSection: 'Global Admin Settings',
+          customAppNameLabel: 'Application name (optional)',
+          customAppNamePlaceholder: 'Leave empty for default localized title',
+          sharedStorageTitle: 'Shared Cloudflare R2 Storage',
+          sharedStorageDesc: 'Enabled: approved clients share your R2 bucket (256 MB max). Disabled: each client must enter their own R2 credentials.',
+          saveAdminSettingsBtn: 'Save global settings',
+          cloudflareByoTitle: 'Personal Cloudflare R2 Storage',
+          cloudflareByoIntro: 'Use your own free 10 GB Cloudflare R2 bucket (up to 256 MB/file). Credentials are encrypted server-side and locked to your account.',
+          cfAccountIdLabel: 'Cloudflare Account ID (32 hex chars)',
+          cfBucketNameLabel: 'R2 Bucket Name',
+          cfAccessKeyLabel: 'R2 Access Key ID',
+          cfSecretKeyLabel: 'R2 Secret Access Key',
+          cfStatusConfigured: 'Connected ({bucket} · {masked})',
+          cfStatusNotConfigured: 'No personal R2 credentials saved.',
+          cfDisconnectBtn: 'Remove R2 keys',
+          cfByoRequiredPrompt: 'Shared storage is disabled. Configure your Cloudflare R2 credentials first.',
+          cfSavedMsg: 'Cloudflare R2 credentials saved.',
+          cfSavedNoCorsMsg: 'Credentials saved (allow ripaire.github.io in R2 CORS if upload fails).',
+          cfDeletedMsg: 'R2 credentials removed.',
+          accountModalTitle: 'My Account',
+          roleAdmin: 'Administrator',
+          roleTeacher: 'Teacher',
+          signOutBtn: 'Sign out',
+          switchAccountBtn: 'Switch account',
+          authCheckingSession: 'Checking your session...',
+          authFileProtocolWarn: 'Local file:// detected: Google Sign-In requires http:// or https://. Use email sign-in below.',
+          authGoogleBtn: 'Sign in with Google',
+          authEmailSection: 'Sign in with email & password',
+          authLoginTab: 'Sign In',
+          authRegisterTab: 'Create Account',
+          authEmailLabel: 'Email address',
+          authPasswordLabel: 'Password',
+          authSubmitLogin: 'Sign in & sync',
+          authSubmitRegister: 'Create my account',
+          authForgotPassword: 'Forgot password?',
+          authIsolatedData: 'Account-isolated & protected data',
+          authSubjectTitle: 'Teaching Subject · المادة',
+          authSubjectSubtitle: 'Choose your specialty once before entering the platform.',
+          authQuitBtn: 'Sign out',
+          authConfirmContinue: 'Confirm & continue',
+          authPendingBadge: 'Pending approval',
+          authPendingTitle: 'Account under review',
+          authPendingBody: 'Your access request has been recorded. The administrator must approve your account before access is granted.',
+          authPendingAuto: 'Access will unlock automatically once approved.',
+          authCheckBtn: 'Refresh',
+          authRejectedTitle: 'Access denied',
+          authRejectedBody: 'Your access request was declined or suspended by the administrator.',
+          authBannedBadge: 'Permanently banned',
+          authBannedTitle: 'Email address banned',
+          authBannedBody: 'This email address has been permanently banned by the administrator.',
+          adminModalTitle: 'Access Management',
+          adminAccountsTab: 'Accounts',
+          adminBansTab: 'Banned',
+          adminNoRequests: 'No teacher requests yet.',
+          adminNoBans: 'No banned email addresses.',
+          adminApprove: 'Approve',
+          adminReject: 'Reject',
+          adminPurge: 'Purge',
+          adminBan: 'Ban',
+          adminUnban: 'Unban',
+          adminBanReasonPlaceholder: 'Reason (optional)',
+          adminStatusPending: 'Pending',
+          adminStatusApproved: 'Approved',
+          adminStatusRejected: 'Rejected',
+          fileTooLarge256: 'File exceeds 256 MB limit: {name}',
+          unsupportedFileType: 'Unsupported file format: {name}',
+          emptyFileError: 'File is empty: {name}',
+          maxFilesReached: 'Maximum 25 files per lesson.',
+          invalidVideoLink: 'Invalid URL. Enter a YouTube, Facebook, or Instagram link.',
+          toastFilesAdded: '{count} item(s) added.',
+          toastSaved: 'Saved.',
+          toastDeleted: 'Deleted.',
+          toastErrorGeneric: 'Error: {message}',
+          toastResetEmailSent: 'Password reset email sent.',
+          toastEnterEmailFirst: 'Enter your email address first.',
+          toastVerifyEmailPrompt: 'Account created! Check your inbox to verify, then sign in.',
+          toastTeacherApproved: 'Teacher approved.',
+          toastTeacherRejected: 'Request declined.',
+          toastTeacherPurged: 'Teacher account purged.',
+          toastEmailBanned: 'Email address permanently banned.',
+          toastEmailUnbanned: 'Ban removed.',
+        },
+        ar: {
+          appTitle: 'تتبع المنهاج الدراسي',
+          appTagline: 'نظّم دروسك وملفاتك وتقدّم كل قسم بسهولة.',
+          goHomeTooltip: 'العودة إلى الرئيسية',
+          statusOffline: 'غير متصل',
+          statusSynced: 'متزامن',
+          statusLoading: 'جارٍ التحميل...',
+          navProgram: 'المنهاج',
+          navClasses: 'الأقسام',
+          navAccess: 'الصلاحيات',
+          settingsTooltip: 'الإعدادات',
+          storageTooltip: 'تخزين Cloudflare R2',
+          profileTooltip: 'حسابي',
+          adminTooltip: 'إدارة الصلاحيات',
+          levelTrimestre: 'الفصل',
+          levelProjet: 'المشروع',
+          levelSequence: 'المقطع',
+          levelSeance: 'الحصة',
+          homeBreadcrumb: 'الرئيسية',
+          programRootTitle: 'الفصول الدراسية',
+          childCountSub: '{count} عنصر',
+          seanceSingular: 'حصة',
+          completedShort: 'مكتملة',
+          filesCountBadge: '{count} ملف',
+          emptyProgramTitle: 'لا توجد عناصر بعد',
+          emptyProgramBody: 'اضغط على زر + في الأسفل لإضافة: {level}.',
+          fabNewLevel: 'إضافة {level}',
+          fabNewClass: 'قسم جديد',
+          uploadFilesAction: 'رفع ملفات',
+          addVideoLinkAction: 'إضافة رابط فيديو',
+          noClassOption: 'بدون قسم',
+          selectClassLabel: 'القسم النشط',
+          classesTitle: 'أقسامي',
+          classesSubtitle: 'يتابع كل قسم تقدّمه الخاص ضمن المنهاج المشترك.',
+          emptyClassesTitle: 'لا توجد أقسام بعد',
+          emptyClassesBody: 'أضف قسماً لمتابعة تقدّمه في الحصص.',
+          activeClassBadge: 'نشط',
+          activateClassBtn: 'تفعيل',
+          progressSummaryLabel: 'التقدّم',
+          filesTitle: 'الملفات',
+          filesEmpty: 'لا توجد ملفات أو روابط فيديو بعد.',
+          filesHelper: 'الحد الأقصى 256 ميغابايت للملف · Word، PDF، Excel، PowerPoint، فيديو',
+          advancementTitle: 'التقدّم',
+          stoppingPointPlaceholder: 'نقطة التوقف (مثال: التمرين 3، الصفحة 14)...',
+          lastUpdatedPrefix: 'آخر تحديث: {date}',
+          statusTodo: 'للإنجاز',
+          statusInProgress: 'قيد الإنجاز',
+          statusDone: 'مكتمل',
+          viewAction: 'معاينة',
+          downloadAction: 'تحميل',
+          deleteAction: 'حذف',
+          editAction: 'تعديل',
+          openExternalAction: 'فتح الرابط',
+          uploadingStatus: 'جارٍ الرفع {current}/{total} ({percent}%)',
+          viewerLoading: 'جارٍ تحميل المعاينة...',
+          viewerUnsupportedLegacy: 'المعاينة المباشرة غير متوفرة لهذا التنسيق القديم (.doc / .ppt). يمكنك تحميل الملف لفتحه.',
+          viewerSocialHint: 'إذا لم يظهر الفيديو بسبب قيود المنصة، افتحه مباشرة.',
+          viewerLoadError: 'تعذّر تحميل معاينة هذا الملف.',
+          closeAction: 'إغلاق',
+          cancelAction: 'إلغاء',
+          saveAction: 'حفظ',
+          createAction: 'إنشاء',
+          addAction: 'إضافة',
+          nodeModalNewTitle: 'إضافة {level}',
+          nodeModalEditTitle: 'تعديل {level}',
+          nodeTitleLabel: 'العنوان',
+          nodeTitlePlaceholder: 'مثال: الحصة 1 - مدخل',
+          classModalNewTitle: 'قسم جديد',
+          classModalEditTitle: 'تعديل القسم',
+          classNameLabel: 'اسم القسم',
+          classNamePlaceholder: 'مثال: الثانية ثانوي علوم 1',
+          classFiliereLabel: 'الشعبة / المستوى (اختياري)',
+          classFilierePlaceholder: 'مثال: علوم تجريبية',
+          videoModalTitle: 'إضافة رابط فيديو',
+          videoUrlLabel: 'رابط YouTube أو Facebook أو Instagram',
+          videoUrlPlaceholder: 'https://www.youtube.com/watch?v=...',
+          videoTitleLabel: 'عنوان الفيديو (اختياري)',
+          videoTitlePlaceholder: 'مثال: فيديو توضيحي',
+          deleteConfirmTitle: 'تأكيد الحذف',
+          deleteNodeConfirmBody: 'حذف «{name}» وجميع عناصره وملفاته نهائياً؟',
+          deleteClassConfirmBody: 'حذف القسم «{name}» وجميع سجلات تقدّمه؟',
+          settingsTitle: 'الإعدادات',
+          languageLabel: 'لغة التطبيق',
+          adminSettingsSection: 'إعدادات المسؤول العامة',
+          customAppNameLabel: 'اسم التطبيق (اختياري)',
+          customAppNamePlaceholder: 'اتركه فارغاً للاسم الافتراضي حسب اللغة',
+          sharedStorageTitle: 'التخزين المشترك Cloudflare R2',
+          sharedStorageDesc: 'عند التفعيل: يتشارك الأساتذة المعتمدون مساحة R2 الخاصة بك (256 ميغابايت). عند التعطيل: يجب على كل مستخدم إدخال مفاتيح R2 الخاصة به.',
+          saveAdminSettingsBtn: 'حفظ الإعدادات العامة',
+          cloudflareByoTitle: 'التخزين الشخصي Cloudflare R2',
+          cloudflareByoIntro: 'احصل على 10 غيغابايت مجاناً عبر حسابك في Cloudflare R2 (حتى 256 ميغابايت للملف). تُشفّر مفاتيحك على الخادم وترتبط بحسابك فقط.',
+          cfAccountIdLabel: 'معرّف حساب Cloudflare (32 محرفاً)',
+          cfBucketNameLabel: 'اسم حاوية R2 (Bucket)',
+          cfAccessKeyLabel: 'مفتاح الوصول (R2 Access Key ID)',
+          cfSecretKeyLabel: 'المفتاح السري (R2 Secret Access Key)',
+          cfStatusConfigured: 'متصل ({bucket} · {masked})',
+          cfStatusNotConfigured: 'لم يتم حفظ مفاتيح R2 بعد.',
+          cfDisconnectBtn: 'حذف مفاتيح R2',
+          cfByoRequiredPrompt: 'التخزين المشترك معطّل. يرجى إعداد مفاتيح Cloudflare R2 الخاصة بك أولاً.',
+          cfSavedMsg: 'تم حفظ مفاتيح Cloudflare R2.',
+          cfSavedNoCorsMsg: 'تم حفظ المفاتيح (أضف ripaire.github.io في إعدادات CORS عند الحاجة).',
+          cfDeletedMsg: 'تم حذف مفاتيح R2.',
+          accountModalTitle: 'حسابي',
+          roleAdmin: 'المسؤول',
+          roleTeacher: 'أستاذ',
+          signOutBtn: 'تسجيل الخروج',
+          switchAccountBtn: 'تبديل الحساب',
+          authCheckingSession: 'جارٍ التحقق من الجلسة...',
+          authFileProtocolWarn: 'تم فتح الملف محلياً (file://): يتطلب دخول Google بروتوكول http:// أو https://. استخدم البريد الإلكتروني أدناه.',
+          authGoogleBtn: 'تسجيل الدخول عبر Google',
+          authEmailSection: 'الدخول بالبريد الإلكتروني وكلمة المرور',
+          authLoginTab: 'تسجيل الدخول',
+          authRegisterTab: 'إنشاء حساب',
+          authEmailLabel: 'البريد الإلكتروني',
+          authPasswordLabel: 'كلمة المرور',
+          authSubmitLogin: 'تسجيل الدخول والمزامنة',
+          authSubmitRegister: 'إنشاء حسابي',
+          authForgotPassword: 'نسيت كلمة المرور؟',
+          authIsolatedData: 'بيانات معزولة ومحمية لكل حساب',
+          authSubjectTitle: 'مادة التدريس · Matière',
+          authSubjectSubtitle: 'اختر مادة تخصصك مرة واحدة قبل الدخول إلى المنصة.',
+          authQuitBtn: 'خروج',
+          authConfirmContinue: 'تأكيد ومتابعة',
+          authPendingBadge: 'في انتظار الموافقة',
+          authPendingTitle: 'الحساب قيد المراجعة',
+          authPendingBody: 'تم تسجيل طلب الدخول الخاص بك. يجب أن يوافق المسؤول على حسابك قبل استخدام المنصة.',
+          authPendingAuto: 'سيتم فتح التطبيق تلقائياً فور الموافقة.',
+          authCheckBtn: 'تحديث',
+          authRejectedTitle: 'تم رفض الوصول',
+          authRejectedBody: 'تم رفض طلبك أو تعليق حسابك من قبل المسؤول.',
+          authBannedBadge: 'محظور نهائياً',
+          authBannedTitle: 'البريد الإلكتروني محظور',
+          authBannedBody: 'تم حظر هذا البريد الإلكتروني نهائياً من قبل المسؤول.',
+          adminModalTitle: 'إدارة الصلاحيات',
+          adminAccountsTab: 'الحسابات',
+          adminBansTab: 'المحظورون',
+          adminNoRequests: 'لا توجد طلبات أساتذة بعد.',
+          adminNoBans: 'لا توجد عناوين بريد محظورة.',
+          adminApprove: 'موافقة',
+          adminReject: 'رفض',
+          adminPurge: 'حذف نهائي',
+          adminBan: 'حظر',
+          adminUnban: 'إلغاء الحظر',
+          adminBanReasonPlaceholder: 'السبب (اختياري)',
+          adminStatusPending: 'قيد الانتظار',
+          adminStatusApproved: 'معتمد',
+          adminStatusRejected: 'مرفوض',
+          fileTooLarge256: 'يتجاوز الملف الحد الأقصى 256 ميغابايت: {name}',
+          unsupportedFileType: 'صيغة الملف غير مدعومة: {name}',
+          emptyFileError: 'الملف فارغ: {name}',
+          maxFilesReached: 'الحد الأقصى 25 ملفاً لكل حصة.',
+          invalidVideoLink: 'رابط غير صالح. يرجى إدخال رابط YouTube أو Facebook أو Instagram.',
+          toastFilesAdded: 'تمت إضافة {count} عنصر.',
+          toastSaved: 'تم الحفظ.',
+          toastDeleted: 'تم الحذف.',
+          toastErrorGeneric: 'خطأ: {message}',
+          toastResetEmailSent: 'تم إرسال رسالة إعادة تعيين كلمة المرور.',
+          toastEnterEmailFirst: 'أدخل بريدك الإلكتروني أولاً.',
+          toastVerifyEmailPrompt: 'تم إنشاء الحساب! تحقق من بريدك ثم سجّل الدخول.',
+          toastTeacherApproved: 'تمت الموافقة على الأستاذ.',
+          toastTeacherRejected: 'تم رفض الطلب.',
+          toastTeacherPurged: 'تم حذف حساب الأستاذ نهائياً.',
+          toastEmailBanned: 'تم حظر البريد الإلكتروني نهائياً.',
+          toastEmailUnbanned: 'تم رفع الحظر.',
+        },
+      };
+
+      function translate(lang, key, vars = null) {
+        const dict = I18N[lang] || I18N.fr;
+        let msg = Object.prototype.hasOwnProperty.call(dict, key)
+          ? dict[key]
+          : Object.prototype.hasOwnProperty.call(I18N.fr, key)
+            ? I18N.fr[key]
+            : key;
+        if (vars && typeof vars === 'object') {
+          for (const [k, v] of Object.entries(vars)) {
+            msg = msg.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v ?? ''));
+          }
+        }
+        return msg;
+      }
+
+      function getEffectiveAppName(settings, lang = 'fr') {
+        const custom = String(settings?.appName || '').trim();
+        return custom || translate(lang, 'appTitle');
+      }
+
+      function parseVideoLink(rawUrl) {
+        const input = String(rawUrl || '').trim();
+        let parsed;
+        try {
+          parsed = new URL(input);
+        } catch {
+          return { ok: false, errorKey: 'invalidVideoLink' };
+        }
+        if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+          return { ok: false, errorKey: 'invalidVideoLink' };
+        }
+        const host = parsed.hostname.toLowerCase().replace(/^www\.|^m\./, '');
+
+        if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'youtu.be') {
+          let videoId = '';
+          if (host === 'youtu.be') {
+            videoId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+          } else {
+            const parts = parsed.pathname.split('/').filter(Boolean);
+            if (parsed.pathname === '/watch' || parsed.searchParams.has('v')) {
+              videoId = parsed.searchParams.get('v') || '';
+            } else if (['shorts', 'embed', 'live'].includes(parts[0])) {
+              videoId = parts[1] || '';
+            }
+          }
+          if (!/^[a-zA-Z0-9_-]{6,20}$/.test(videoId)) {
+            return { ok: false, errorKey: 'invalidVideoLink' };
+          }
+          return {
+            ok: true,
+            provider: 'youtube',
+            id: videoId,
+            canonicalUrl: `https://www.youtube.com/watch?v=${videoId}`,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+          };
+        }
+
+        if (host === 'facebook.com' || host === 'fb.watch' || host === 'web.facebook.com') {
+          const hasPath = parsed.pathname.length > 1 || parsed.searchParams.has('v');
+          if (!hasPath) return { ok: false, errorKey: 'invalidVideoLink' };
+          const href = parsed.toString();
+          return {
+            ok: true,
+            provider: 'facebook',
+            id: parsed.searchParams.get('v') || parsed.pathname.split('/').filter(Boolean).pop() || '',
+            canonicalUrl: href,
+            embedUrl: `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(href)}&show_text=false&width=560`,
+          };
+        }
+
+        if (host === 'instagram.com' || host === 'instagr.am') {
+          const parts = parsed.pathname.split('/').filter(Boolean);
+          if (['reel', 'reels', 'p', 'tv'].includes(parts[0]) && /^[a-zA-Z0-9_-]{5,30}$/.test(parts[1] || '')) {
+            const segment = parts[0] === 'reels' ? 'reel' : parts[0];
+            const id = parts[1];
+            return {
+              ok: true,
+              provider: 'instagram',
+              id,
+              canonicalUrl: `https://www.instagram.com/${segment}/${id}/`,
+              embedUrl: `https://www.instagram.com/${segment}/${id}/embed/`,
+            };
+          }
+          return { ok: false, errorKey: 'invalidVideoLink' };
+        }
+
+        return { ok: false, errorKey: 'invalidVideoLink' };
+      }
+
+      function classifyFileKind(name = '', type = '') {
+        const lowerName = String(name || '').toLowerCase();
+        const ext = lowerName.includes('.') ? lowerName.split('.').pop() : '';
+        const mime = String(type || '').toLowerCase();
+        if (ext === 'pdf' || mime === 'application/pdf') return { kind: 'pdf', ext: ext || 'pdf' };
+        if (ext === 'doc' || ext === 'docx' || mime.includes('wordprocessingml') || mime === 'application/msword') {
+          return { kind: 'word', ext: ext || 'docx' };
+        }
+        if (ext === 'xls' || ext === 'xlsx' || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel') {
+          return { kind: 'excel', ext: ext || 'xlsx' };
+        }
+        if (ext === 'ppt' || ext === 'pptx' || mime.includes('presentationml') || mime === 'application/vnd.ms-powerpoint') {
+          return { kind: 'powerpoint', ext: ext || 'pptx' };
+        }
+        if (['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].includes(ext) || mime.startsWith('video/')) {
+          return { kind: 'video', ext: ext || 'mp4' };
+        }
+        return null;
+      }
+
+      function validateUploadBatch(files, existingCount = 0) {
+        const list = Array.from(files || []);
+        if (existingCount + list.length > MAX_FILES_PER_SEANCE) {
+          return { ok: false, errorKey: 'maxFilesReached', errorVars: {} };
+        }
+        const items = [];
+        for (const f of list) {
+          const name = String(f?.name || '');
+          const size = Number(f?.size || 0);
+          if (!Number.isFinite(size) || size <= 0) {
+            return { ok: false, errorKey: 'emptyFileError', errorVars: { name } };
+          }
+          if (size > MAX_R2_FILE_BYTES) {
+            return { ok: false, errorKey: 'fileTooLarge256', errorVars: { name } };
+          }
+          const classified = classifyFileKind(name, f?.type || '');
+          if (!classified) {
+            return { ok: false, errorKey: 'unsupportedFileType', errorVars: { name } };
+          }
+          items.push({ file: f, name, size, type: f?.type || 'application/octet-stream', kind: classified.kind, ext: classified.ext });
+        }
+        return { ok: true, items };
+      }
+
+      function collectDescendantR2Items(nodes, rootId) {
+        const list = Array.isArray(nodes) ? nodes : [];
+        const targetIds = new Set([rootId]);
+        let added = true;
+        while (added) {
+          added = false;
+          for (const n of list) {
+            if (n?.parentId && targetIds.has(n.parentId) && !targetIds.has(n.id)) {
+              targetIds.add(n.id);
+              added = true;
+            }
+          }
+        }
+        const result = [];
+        for (const n of list) {
+          if (!targetIds.has(n.id) || !Array.isArray(n.files)) continue;
+          for (const f of n.files) {
+            if (f?.r2Key) {
+              result.push({
+                r2Key: String(f.r2Key),
+                storage: f.storage === 'r2_byo' ? 'r2_byo' : 'r2_shared',
+              });
+            }
+          }
+        }
+        return result;
+      }
+
+      function formatAuthError(err, lang = 'fr') {
         const code = err?.code || '';
-        const messages = {
-          'auth/popup-closed-by-user': 'Fenêtre de connexion fermée avant validation.',
-          'auth/popup-blocked': 'Fenêtre bloquée par le navigateur. Autorisez les popups ou réessayez.',
-          'auth/operation-not-supported-in-this-environment': 'Connexion Google indisponible en mode file://. Utilisez l\'e-mail.',
-          'auth/invalid-email': 'Adresse e-mail invalide.',
-          'auth/user-disabled': 'Ce compte a été désactivé.',
-          'auth/user-not-found': 'Aucun compte trouvé avec cet e-mail.',
-          'auth/wrong-password': 'Mot de passe incorrect.',
-          'auth/invalid-credential': 'Identifiants e-mail ou mot de passe invalides.',
-          'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse e-mail.',
-          'auth/weak-password': 'Le mot de passe doit contenir au moins 6 caractères.',
-          'auth/too-many-requests': 'Trop de tentatives. Patientez quelques instants.',
-          'auth/network-request-failed': 'Erreur réseau. Vérifiez votre connexion Internet.',
+        const byLang = {
+          fr: {
+            'auth/popup-closed-by-user': 'Fenêtre de connexion fermée avant validation.',
+            'auth/popup-blocked': 'Fenêtre bloquée par le navigateur. Autorisez les popups ou réessayez.',
+            'auth/operation-not-supported-in-this-environment': 'Connexion Google indisponible en mode file://. Utilisez l\'e-mail.',
+            'auth/invalid-email': 'Adresse e-mail invalide.',
+            'auth/user-disabled': 'Ce compte a été désactivé.',
+            'auth/user-not-found': 'Aucun compte trouvé avec cet e-mail.',
+            'auth/wrong-password': 'Mot de passe incorrect.',
+            'auth/invalid-credential': 'Identifiants e-mail ou mot de passe invalides.',
+            'auth/email-already-in-use': 'Un compte existe déjà avec cette adresse e-mail.',
+            'auth/weak-password': 'Le mot de passe doit contenir au moins 6 caractères.',
+            'auth/too-many-requests': 'Trop de tentatives. Patientez quelques instants.',
+            'auth/network-request-failed': 'Erreur réseau. Vérifiez votre connexion Internet.',
+          },
+          en: {
+            'auth/popup-closed-by-user': 'Sign-in window closed before completing authentication.',
+            'auth/popup-blocked': 'Popup blocked by browser. Allow popups and try again.',
+            'auth/operation-not-supported-in-this-environment': 'Google Sign-In is unavailable on file://. Use email sign-in.',
+            'auth/invalid-email': 'Invalid email address.',
+            'auth/user-disabled': 'This account has been disabled.',
+            'auth/user-not-found': 'No account found for this email.',
+            'auth/wrong-password': 'Incorrect password.',
+            'auth/invalid-credential': 'Invalid email or password.',
+            'auth/email-already-in-use': 'An account already exists with this email address.',
+            'auth/weak-password': 'Password must be at least 6 characters.',
+            'auth/too-many-requests': 'Too many attempts. Wait a moment and retry.',
+            'auth/network-request-failed': 'Network error. Check your internet connection.',
+          },
+          ar: {
+            'auth/popup-closed-by-user': 'تم إغلاق نافذة تسجيل الدخول قبل إتمام العملية.',
+            'auth/popup-blocked': 'حظر المتصفح النافذة المنبثقة. اسمح بالنوافذ المنبثقة وأعد المحاولة.',
+            'auth/operation-not-supported-in-this-environment': 'تسجيل دخول Google غير متاح في وضع file://. استخدم البريد الإلكتروني.',
+            'auth/invalid-email': 'عنوان البريد الإلكتروني غير صالح.',
+            'auth/user-disabled': 'تم تعطيل هذا الحساب.',
+            'auth/user-not-found': 'لا يوجد حساب بهذا البريد الإلكتروني.',
+            'auth/wrong-password': 'كلمة المرور غير صحيحة.',
+            'auth/invalid-credential': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+            'auth/email-already-in-use': 'يوجد حساب مسجل مسبقاً بهذا البريد الإلكتروني.',
+            'auth/weak-password': 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.',
+            'auth/too-many-requests': 'محاولات كثيرة جداً. انتظر قليلاً ثم أعد المحاولة.',
+            'auth/network-request-failed': 'خطأ في الشبكة. تحقق من اتصالك بالإنترنت.',
+          },
         };
-        return messages[code] || err?.message || 'Erreur d\'authentification.';
+        const table = byLang[lang] || byLang.fr;
+        const fallback = { fr: 'Erreur d\'authentification.', en: 'Authentication error.', ar: 'خطأ في المصادقة.' };
+        return table[code] || err?.message || fallback[lang] || fallback.fr;
       }
 
       function buildClassDoc(cls) {
@@ -1607,6 +2301,15 @@
       root.PPTCore = {
         ADMIN_EMAIL,
         TEACHING_SUBJECTS,
+        MAX_R2_FILE_BYTES,
+        MAX_FILES_PER_SEANCE,
+        I18N,
+        translate,
+        getEffectiveAppName,
+        parseVideoLink,
+        classifyFileKind,
+        validateUploadBatch,
+        collectDescendantR2Items,
         normalizeEmail,
         isAdminUser,
         resolveGateState,
