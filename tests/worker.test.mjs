@@ -392,6 +392,20 @@ test('POST /r2/presign-view and /r2/delete enforce user prefix isolation and sto
     const viewJson = await viewRes.json();
     assert.ok(viewJson.url.includes('509a731ea7c92be3421972ba315a8f99.r2.cloudflarestorage.com/ppt/users/teacher_1/files/f1_doc.pdf'));
 
+    const arabicViewRes = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/presign-view', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer t1', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ r2Key: 'users/teacher_1/files/f1_doc.pdf', fileName: 'الحصة 1.pdf', storage: 'r2_shared', download: true }),
+      }),
+      env
+    );
+    assert.equal(arabicViewRes.status, 200);
+    const arabicUrl = new URL((await arabicViewRes.json()).url);
+    const disp = arabicUrl.searchParams.get('response-content-disposition') || '';
+    assert.ok(!/[^\x20-\x7e]/.test(disp), 'Disposition header must stay strict ASCII');
+    assert.ok(disp.includes("filename*=UTF-8''"), 'Disposition must include RFC 6266 UTF-8 filename*');
+
     const delRes = await worker.fetch(
       new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/delete', {
         method: 'POST',

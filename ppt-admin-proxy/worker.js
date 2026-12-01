@@ -274,16 +274,20 @@ async function saveUserR2Vault(env, uid, creds) {
 
 async function loadUserR2Vault(env, uid) {
   if (!env.PPT_USER_SECRETS || !env.VAULT_SECRET) return null;
-  const raw = await env.PPT_USER_SECRETS.get(`r2:${uid}`);
-  if (!raw) return null;
-  const parsed = JSON.parse(raw);
-  const key = await importVaultKey(env.VAULT_SECRET);
-  const pt = await crypto.subtle.decrypt(
-    { name: 'AES-GCM', iv: base64ToBytes(parsed.iv) },
-    key,
-    base64ToBytes(parsed.ct)
-  );
-  return JSON.parse(new TextDecoder().decode(pt));
+  try {
+    const raw = await env.PPT_USER_SECRETS.get(`r2:${uid}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const key = await importVaultKey(env.VAULT_SECRET);
+    const pt = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: base64ToBytes(parsed.iv) },
+      key,
+      base64ToBytes(parsed.ct)
+    );
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch {
+    return null;
+  }
 }
 
 function maskAccessKeyId(ak) {
@@ -781,9 +785,10 @@ export default {
 
       const queryExtras = {};
       if (body?.fileName) {
-        const safeName = String(body.fileName).replace(/["\r\n]/g, '_');
+        const rawName = String(body.fileName).replace(/["\r\n\\]/g, '_');
+        const asciiName = rawName.replace(/[^\x20-\x7e]/g, '_').replace(/;+/g, '_') || 'file';
         const disp = body?.download ? 'attachment' : 'inline';
-        queryExtras['response-content-disposition'] = `${disp}; filename="${safeName}"`;
+        queryExtras['response-content-disposition'] = `${disp}; filename="${asciiName}"; filename*=UTF-8''${encodeRfc3986(rawName)}`;
       }
       if (body?.contentType) {
         queryExtras['response-content-type'] = String(body.contentType).trim();

@@ -1065,7 +1065,7 @@
         type="file"
         multiple
         class="hidden"
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,video/*"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.webm,.mov,.m4v,.avi,.mkv,video/*"
         @change="handleFileUpload"
       />
 
@@ -2920,6 +2920,20 @@
         return { ok: true, items };
       }
 
+      function isSafeDocumentUrl(rawVal) {
+        const cleaned = String(rawVal || '').replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+        if (!cleaned || cleaned.startsWith('#') || (cleaned.startsWith('/') && !cleaned.startsWith('//')) || cleaned.startsWith('./')) {
+          return true;
+        }
+        if (cleaned.startsWith('data:')) {
+          return /^data:image\/(png|jpeg|jpg|gif|webp);/.test(cleaned);
+        }
+        const colonIdx = cleaned.indexOf(':');
+        if (colonIdx === -1) return false;
+        const proto = cleaned.slice(0, colonIdx + 1);
+        return proto === 'https:' || proto === 'http:' || proto === 'mailto:' || proto === 'tel:';
+      }
+
       function collectDescendantR2Items(nodes, rootId) {
         const list = Array.isArray(nodes) ? nodes : [];
         const targetIds = new Set([rootId]);
@@ -3042,6 +3056,7 @@
         classifyFileKind,
         validateUploadBatch,
         collectDescendantR2Items,
+        isSafeDocumentUrl,
         normalizeEmail,
         isAdminUser,
         resolveGateState,
@@ -3681,14 +3696,17 @@
           try {
             const idToken = await currentUser.value.getIdToken();
             if (!idToken) return;
-            await fetch(`${PPT_ADMIN_PROXY_URL}/r2/delete`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${idToken}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({ r2Keys: r2Items }),
-            });
+            for (let i = 0; i < r2Items.length; i += 200) {
+              const chunk = r2Items.slice(i, i + 200);
+              await fetch(`${PPT_ADMIN_PROXY_URL}/r2/delete`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${idToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({ r2Keys: chunk }),
+              });
+            }
           } catch (err) {
             console.error('R2 cleanup error:', err);
           }
@@ -3852,12 +3870,13 @@
 
         async function handleFileUpload(event) {
           const pickedFiles = event.target.files;
-          if (!pickedFiles || pickedFiles.length === 0 || !selectedSeance.value || !currentUser.value) {
+          const targetSeance = selectedSeance.value;
+          if (!pickedFiles || pickedFiles.length === 0 || !targetSeance || !currentUser.value) {
             event.target.value = '';
             return;
           }
 
-          const existingFiles = Array.isArray(selectedSeance.value.files) ? [...selectedSeance.value.files] : [];
+          const existingFiles = Array.isArray(targetSeance.files) ? [...targetSeance.files] : [];
           const check = PPTCore.validateUploadBatch(pickedFiles, existingFiles.length);
           event.target.value = '';
 
@@ -3914,18 +3933,19 @@
                 addedAt: Date.now(),
               });
             }
-
-            if (addedEntries.length > 0 && selectedSeance.value) {
-              await persistNode({
-                ...selectedSeance.value,
-                files: [...existingFiles, ...addedEntries],
-              });
-              showToast(t('toastFilesAdded', { count: addedEntries.length }));
-            }
           } catch (err) {
             console.error('Upload error:', err);
             showToast(t('toastErrorGeneric', { message: err?.message || String(err) }));
           } finally {
+            if (addedEntries.length > 0) {
+              const freshSeance = nodes.value.find(n => n.id === targetSeance.id) || targetSeance;
+              const baseFiles = Array.isArray(freshSeance.files) ? freshSeance.files : existingFiles;
+              await persistNode({
+                ...freshSeance,
+                files: [...baseFiles, ...addedEntries],
+              });
+              showToast(t('toastFilesAdded', { count: addedEntries.length }));
+            }
             uploadProgress.value = { active: false, current: 0, total: 0, name: '', percent: 0 };
           }
         }
@@ -4001,13 +4021,18 @@
         function sanitizeHtmlFragment(rawHtml) {
           const parser = new DOMParser();
           const docTree = parser.parseFromString(String(rawHtml || ''), 'text/html');
-          docTree.querySelectorAll('script, iframe, object, embed, style, link, meta, form').forEach(el => el.remove());
+          docTree.querySelectorAll('script, iframe, object, embed, style, link, meta, form, svg, math, base, template').forEach(el => el.remove());
           docTree.querySelectorAll('*').forEach(el => {
             for (const attr of Array.from(el.attributes)) {
               const name = attr.name.toLowerCase();
-              const val = String(attr.value || '').trim().toLowerCase();
-              if (name.startsWith('on') || ((name === 'href' || name === 'src') && (val.startsWith('javascript:') || val.startsWith('data:text/html')))) {
+              if (name.startsWith('on') || name === 'srcset') {
                 el.removeAttribute(attr.name);
+                continue;
+              }
+              if (['href', 'src', 'xlink:href', 'formaction', 'action'].includes(name)) {
+                if (!PPTCore.isSafeDocumentUrl(attr.value)) {
+                  el.removeAttribute(attr.name);
+                }
               }
             }
           });
@@ -4046,6 +4071,12 @@
             return;
           }
 
+          const ext = String(file.ext || '').toLowerCase();
+          if (ext === 'doc' || ext === 'ppt') {
+            viewerModal.value.type = 'unsupported';
+            return;
+          }
+
           viewerModal.value.loading = true;
           try {
             const url = await resolveFileUrl(file, false);
@@ -4054,15 +4085,9 @@
               return;
             }
 
-            const ext = String(file.ext || '').toLowerCase();
             if (file.kind === 'video' || ['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].includes(ext)) {
               viewerModal.value.type = 'video';
               viewerModal.value.mediaUrl = url;
-              return;
-            }
-
-            if (ext === 'doc' || ext === 'ppt') {
-              viewerModal.value.type = 'unsupported';
               return;
             }
 
@@ -4146,12 +4171,14 @@
         }
 
         async function removeFile(file) {
-          if (!selectedSeance.value || !file) return;
+          const targetSeance = selectedSeance.value;
+          if (!targetSeance || !file) return;
           if (file.r2Key) {
             await deleteR2Items([{ r2Key: file.r2Key, storage: file.storage || 'r2_shared' }]);
           }
-          const updatedFiles = (selectedSeance.value.files || []).filter(f => f.id !== file.id);
-          await persistNode({ ...selectedSeance.value, files: updatedFiles });
+          const freshSeance = nodes.value.find(n => n.id === targetSeance.id) || targetSeance;
+          const updatedFiles = (freshSeance.files || []).filter(f => f.id !== file.id);
+          await persistNode({ ...freshSeance, files: updatedFiles });
           showToast(t('toastDeleted'));
         }
 

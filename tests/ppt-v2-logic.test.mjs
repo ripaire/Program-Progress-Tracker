@@ -146,3 +146,18 @@ test('collectDescendantR2Items recursively extracts R2 keys and storage origin f
     { r2Key: 'users/u1/files/f4_b.mp4', storage: 'r2_byo' },
   ]);
 });
+
+test('isSafeDocumentUrl enforces strict protocol allowlist against control-char XSS bypasses', () => {
+  const core = loadPPTCore();
+  assert.equal(core.isSafeDocumentUrl('https://example.com/doc.pdf'), true);
+  assert.equal(core.isSafeDocumentUrl('mailto:teacher@example.com'), true);
+  assert.equal(core.isSafeDocumentUrl('#section-1'), true);
+  assert.equal(core.isSafeDocumentUrl('data:image/png;base64,iVBORw0KGgo='), true);
+
+  assert.equal(core.isSafeDocumentUrl('javascript:alert(1)'), false);
+  assert.equal(core.isSafeDocumentUrl('java\tscript:alert(1)'), false);
+  assert.equal(core.isSafeDocumentUrl('  \x00java\nscript:alert(1)'), false);
+  assert.equal(core.isSafeDocumentUrl('vbscript:msgbox(1)'), false);
+  assert.equal(core.isSafeDocumentUrl('data:text/html,<script>alert(1)</script>'), false);
+  assert.equal(core.isSafeDocumentUrl('data:image/svg+xml,<svg onload=alert(1)>'), false);
+});
