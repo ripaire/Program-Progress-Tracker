@@ -102,8 +102,16 @@
             <span>Se Connecter avec Google</span>
           </button>
 
-          <div v-if="authError" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold leading-relaxed">
-            {{ authError }}
+          <div v-if="authError" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold leading-relaxed space-y-2">
+            <p>{{ authError }}</p>
+            <button
+              v-if="currentUser"
+              type="button"
+              @click="signOutUser()"
+              class="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-100 text-[11px] font-semibold transition"
+            >
+              Changer de compte
+            </button>
           </div>
           <div v-if="authInfo" class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700 font-semibold leading-relaxed">
             {{ authInfo }}
@@ -224,6 +232,10 @@
               <span class="truncate">{{ subj }}</span>
               <span v-if="selectedSubjectDraft === subj" class="text-[10px]">✓</span>
             </button>
+          </div>
+
+          <div v-if="authError" class="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-[11px] text-rose-700 font-semibold leading-relaxed">
+            {{ authError }}
           </div>
 
           <div class="grid grid-cols-3 gap-2 pt-1">
@@ -1362,24 +1374,24 @@
         </div>
       </div>
 
-      <!-- Toast Notification -->
-      <transition
-        enter-active-class="transition ease-out duration-200"
-        enter-from-class="opacity-0 translate-y-2"
-        enter-to-class="opacity-100 translate-y-0"
-        leave-active-class="transition ease-in duration-150"
-        leave-from-class="opacity-100 translate-y-0"
-        leave-to-class="opacity-0 translate-y-2"
-      >
-        <div
-          v-if="toast.visible"
-          class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"
-        >
-          {{ toast.message }}
-        </div>
-      </transition>
+      </div> <!-- End App Shell -->
 
-    </div>
+    <!-- Toast Notification (Visible on both Auth Gate & App Shell) -->
+    <transition
+      enter-active-class="transition ease-out duration-200"
+      enter-from-class="opacity-0 translate-y-2"
+      enter-to-class="opacity-100 translate-y-0"
+      leave-active-class="transition ease-in duration-150"
+      leave-from-class="opacity-100 translate-y-0"
+      leave-to-class="opacity-0 translate-y-2"
+    >
+      <div
+        v-if="toast.visible"
+        class="fixed bottom-20 left-1/2 -translate-x-1/2 z-[70] px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"
+      >
+        {{ toast.message }}
+      </div>
+    </transition>
   </div>
 
   <script id="ppt-domain-helpers">
@@ -1411,38 +1423,117 @@
         return String(email || '').trim().toLowerCase();
       }
 
-      function resolveGateState({ uid, accessDoc, bannedDoc, cachedAccess, isOnline = true }) {
-        if (!uid) return { state: 'login', isAdmin: false, reason: '' };
+      function resolveGateState({
+        uid,
+        accessDoc,
+        bannedDoc,
+        cachedAccess,
+        isOnline = true,
+        serverAccessResolved = true,
+        accessError = '',
+      }) {
+        if (!uid) return { state: 'login', isAdmin: false, reason: '', errorMessage: '' };
         if (uid === ADMIN_UID) {
-          return { state: 'authenticated', isAdmin: true, reason: '' };
+          return { state: 'authenticated', isAdmin: true, reason: '', errorMessage: '' };
         }
         if (bannedDoc) {
           return {
             state: 'banned',
             isAdmin: false,
             reason: String(bannedDoc.reason || ''),
+            errorMessage: '',
           };
         }
 
-        const effective = accessDoc || (!isOnline && cachedAccess ? cachedAccess : null);
+        const allowCached = Boolean(cachedAccess && (!isOnline || !serverAccessResolved));
+        const effective = accessDoc || (allowCached ? cachedAccess : null);
         if (!effective) {
-          return { state: 'login', isAdmin: false, reason: '' };
+          return {
+            state: 'login',
+            isAdmin: false,
+            reason: '',
+            errorMessage: !isOnline
+              ? 'Hors ligne : connexion Internet requise pour vérifier votre accès.'
+              : String(accessError || ''),
+          };
         }
         if (effective.status === 'rejected') {
-          return { state: 'rejected', isAdmin: false, reason: '' };
+          return { state: 'rejected', isAdmin: false, reason: '', errorMessage: '' };
         }
         const subject = String(effective.teachingSubject || '').trim();
         if (!subject || !TEACHING_SUBJECTS.includes(subject)) {
-          return { state: 'subject', isAdmin: false, reason: '' };
+          return { state: 'subject', isAdmin: false, reason: '', errorMessage: '' };
         }
         if (effective.status === 'approved') {
-          return { state: 'authenticated', isAdmin: false, reason: '' };
+          return { state: 'authenticated', isAdmin: false, reason: '', errorMessage: '' };
         }
-        return { state: 'pending', isAdmin: false, reason: '' };
+        return { state: 'pending', isAdmin: false, reason: '', errorMessage: '' };
       }
 
-      function shouldSeedStarterData({ classesLoaded, nodesLoaded, classesCount, nodesCount }) {
-        return Boolean(classesLoaded && nodesLoaded && classesCount === 0 && nodesCount === 0);
+      function shouldSeedStarterData({
+        initialSeedCheckDone = false,
+        classesLoaded,
+        nodesLoaded,
+        classesCount,
+        nodesCount,
+        isOnline = true,
+        classesFromCache = false,
+        nodesFromCache = false,
+      }) {
+        return Boolean(
+          !initialSeedCheckDone &&
+          classesLoaded &&
+          nodesLoaded &&
+          isOnline &&
+          !classesFromCache &&
+          !nodesFromCache &&
+          classesCount === 0 &&
+          nodesCount === 0
+        );
+      }
+
+      async function executeTeacherPurge({
+        uid,
+        deleteAccessRequest,
+        purgeCollection,
+        deleteAuthAccount,
+        clearCache,
+      }) {
+        if (!uid || uid === ADMIN_UID) return;
+        // Revoke access_requests/{uid} FIRST so active teacher clients lose write access immediately
+        await deleteAccessRequest(uid);
+        for (const col of ['classes', 'nodes', 'progress']) {
+          await purgeCollection(uid, col);
+        }
+        if (deleteAuthAccount) {
+          await deleteAuthAccount(uid);
+        }
+        if (clearCache) {
+          clearCache(uid);
+        }
+      }
+
+      async function resolveMissingAccessAction({
+        uid,
+        email,
+        sawAccessRecord,
+        latestBan,
+        fetchBanDoc,
+      }) {
+        if (!sawAccessRecord || !uid || uid === ADMIN_UID) {
+          return { action: 'none', banDoc: null };
+        }
+        if (latestBan) {
+          return { action: 'banned', banDoc: latestBan };
+        }
+        const emailKey = normalizeEmail(email);
+        if (emailKey && fetchBanDoc) {
+          const remoteBan = await fetchBanDoc(emailKey);
+          if (remoteBan) {
+            return { action: 'banned', banDoc: remoteBan };
+          }
+        }
+        return { action: 'deleted', banDoc: null };
       }
 
       function sortAccessRequests(list) {
@@ -1511,6 +1602,8 @@
         normalizeEmail,
         resolveGateState,
         shouldSeedStarterData,
+        executeTeacherPurge,
+        resolveMissingAccessAction,
         sortAccessRequests,
         formatAuthError,
         buildClassDoc,
@@ -1605,8 +1698,14 @@
         let auth = null;
         const currentUser = ref(null);
         let seededStarterData = false;
+        let initialSeedCheckDone = false;
         let classesLoaded = false;
         let nodesLoaded = false;
+        let classesFromCache = false;
+        let nodesFromCache = false;
+        let serverAccessResolved = false;
+        let lastAccessError = '';
+        let authSessionSeq = 0;
         let activeSessionUid = null;
 
         let unsubAccess = null;
@@ -2227,8 +2326,13 @@
           clearAdminListeners();
           activeSessionUid = null;
           seededStarterData = false;
+          initialSeedCheckDone = false;
           classesLoaded = false;
           nodesLoaded = false;
+          classesFromCache = false;
+          nodesFromCache = false;
+          serverAccessResolved = false;
+          lastAccessError = '';
           classes.value = [];
           nodes.value = [];
           progressMap.value = {};
@@ -2329,8 +2433,10 @@
         async function ensureAccessRecord(user) {
           const isSoleAdmin = user.uid === adminUid;
           const reqRef = doc(db, 'access_requests', user.uid);
+          lastAccessError = '';
           try {
             const snap = await getDoc(reqRef);
+            serverAccessResolved = true;
             if (!snap.exists()) {
               const payload = {
                 uid: user.uid,
@@ -2354,12 +2460,14 @@
             return data;
           } catch (err) {
             console.error('ensureAccessRecord error:', err);
+            lastAccessError = PPTCore.formatAuthError(err);
             return null;
           }
         }
 
         async function submitTeachingSubject() {
           if (!db || !currentUser.value || !selectedSubjectDraft.value) return;
+          authError.value = '';
           authBusy.value = true;
           try {
             await updateDoc(doc(db, 'access_requests', currentUser.value.uid), {
@@ -2369,6 +2477,7 @@
             showToast('Matière enregistrée');
           } catch (err) {
             console.error('submitTeachingSubject error:', err);
+            authError.value = PPTCore.formatAuthError(err);
             showToast('Erreur lors de l\'enregistrement de la matière');
           } finally {
             authBusy.value = false;
@@ -2377,11 +2486,33 @@
 
         async function refreshUserAccess() {
           if (!db || !currentUser.value) return;
+          const user = currentUser.value;
+          const emailKey = PPTCore.normalizeEmail(user.email);
           try {
-            const snap = await getDoc(doc(db, 'access_requests', currentUser.value.uid));
-            if (snap.exists()) {
-              currentAccessRecord.value = snap.data();
-              evaluateCurrentGate(currentUser.value, snap.data(), null);
+            let banDoc = null;
+            if (emailKey && user.uid !== adminUid) {
+              const banSnap = await getDoc(doc(db, 'banned_emails', emailKey));
+              if (banSnap.exists()) banDoc = banSnap.data();
+            }
+            if (banDoc) {
+              evaluateCurrentGate(user, null, banDoc);
+              return;
+            }
+            const snap = await getDoc(doc(db, 'access_requests', user.uid));
+            serverAccessResolved = true;
+            if (!snap.exists()) {
+              if (user.uid !== adminUid) {
+                clearAccessCache(user.uid);
+                await signOutUser();
+                authError.value = 'Votre compte a été supprimé par l\'administrateur.';
+              }
+              return;
+            }
+            const data = snap.data();
+            currentAccessRecord.value = data;
+            evaluateCurrentGate(user, data, null);
+            if (authGateState.value === 'pending') {
+              showToast('Toujours en attente d\'approbation');
             }
           } catch (err) {
             showToast('Impossible de vérifier le statut pour le moment');
@@ -2397,9 +2528,17 @@
             bannedDoc,
             cachedAccess: cached,
             isOnline: isOnline.value,
+            serverAccessResolved,
+            accessError: lastAccessError,
           });
 
           bannedReason.value = result.reason || '';
+          if (result.errorMessage) {
+            authError.value = result.errorMessage;
+          }
+          if (!currentAccessRecord.value && cached && result.state === 'authenticated') {
+            currentAccessRecord.value = cached;
+          }
           if (accessDoc && result.state === 'authenticated') {
             writeAccessCache(user.uid, accessDoc);
           } else if (result.state === 'banned' || result.state === 'rejected') {
@@ -2420,6 +2559,9 @@
           clearDataListeners();
           classesLoaded = false;
           nodesLoaded = false;
+          classesFromCache = false;
+          nodesFromCache = false;
+          initialSeedCheckDone = false;
           seededStarterData = false;
           isLoading.value = true;
           syncStatus.value = 'loading';
@@ -2429,14 +2571,24 @@
               isLoading.value = false;
               syncStatus.value = 'synced';
               if (PPTCore.shouldSeedStarterData({
+                initialSeedCheckDone,
                 classesLoaded,
                 nodesLoaded,
                 classesCount: classes.value.length,
                 nodesCount: nodes.value.length,
+                isOnline: isOnline.value,
+                classesFromCache,
+                nodesFromCache,
               })) {
+                initialSeedCheckDone = true;
                 await seedInitialData();
-              } else if (!activeClassId.value && classes.value.length > 0) {
-                activeClassId.value = classes.value[0].id;
+              } else {
+                if (isOnline.value && !classesFromCache && !nodesFromCache) {
+                  initialSeedCheckDone = true;
+                }
+                if (!activeClassId.value && classes.value.length > 0) {
+                  activeClassId.value = classes.value[0].id;
+                }
               }
             }
           };
@@ -2449,6 +2601,7 @@
                 activeClassId.value = classes.value[0].id;
               }
               classesLoaded = true;
+              classesFromCache = Boolean(snap.metadata?.fromCache);
               checkSeed();
             },
             (err) => {
@@ -2462,10 +2615,12 @@
             (snap) => {
               nodes.value = snap.docs.map(d => d.data());
               nodesLoaded = true;
+              nodesFromCache = Boolean(snap.metadata?.fromCache);
               checkSeed();
             },
             (err) => {
               console.error('Nodes snapshot error:', err);
+              isLoading.value = false;
             }
           );
 
@@ -2483,6 +2638,7 @@
             },
             (err) => {
               console.error('Progress snapshot error:', err);
+              isLoading.value = false;
             }
           );
         }
@@ -2537,8 +2693,30 @@
           unsubAccess = onSnapshot(
             doc(db, 'access_requests', user.uid),
             async (snap) => {
+              if (!snap.metadata?.fromCache) {
+                serverAccessResolved = true;
+              }
               if (!snap.exists()) {
-                if (sawAccessRecord && user.uid !== adminUid && !latestBan) {
+                const outcome = await PPTCore.resolveMissingAccessAction({
+                  uid: user.uid,
+                  email: user.email,
+                  sawAccessRecord,
+                  latestBan,
+                  fetchBanDoc: async (key) => {
+                    try {
+                      const bSnap = await getDoc(doc(db, 'banned_emails', key));
+                      return bSnap.exists() ? bSnap.data() : null;
+                    } catch {
+                      return null;
+                    }
+                  },
+                });
+                if (outcome.action === 'banned') {
+                  latestBan = outcome.banDoc;
+                  evaluateCurrentGate(user, null, latestBan);
+                  return;
+                }
+                if (outcome.action === 'deleted') {
                   clearAccessCache(user.uid);
                   await signOutUser();
                   authError.value = 'Votre compte a été supprimé par l\'administrateur.';
@@ -2554,6 +2732,7 @@
             },
             (err) => {
               console.error('Access watcher error:', err);
+              lastAccessError = PPTCore.formatAuthError(err);
               evaluateCurrentGate(user, latestAccess, latestBan);
             }
           );
@@ -2581,30 +2760,34 @@
 
         async function purgeTeacherRecords(uid) {
           if (!isAdmin.value || !uid || uid === adminUid) return;
-          const cols = ['classes', 'nodes', 'progress'];
-          for (const col of cols) {
-            const snap = await getDocs(collection(db, 'users', uid, col));
-            if (!snap.empty) {
-              await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
-            }
-          }
-          await deleteDoc(doc(db, 'access_requests', uid)).catch(() => {});
-
-          try {
-            const idToken = await currentUser.value?.getIdToken();
-            if (idToken) {
-              await fetch(`${PPT_ADMIN_PROXY_URL}/admin/delete-user`, {
-                method: 'POST',
-                headers: {
-                  'Authorization': `Bearer ${idToken}`,
-                  'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ uid }),
-              });
-            }
-          } catch (_) {}
-
-          clearAccessCache(uid);
+          await PPTCore.executeTeacherPurge({
+            uid,
+            deleteAccessRequest: async (targetUid) => {
+              await deleteDoc(doc(db, 'access_requests', targetUid));
+            },
+            purgeCollection: async (targetUid, col) => {
+              const snap = await getDocs(collection(db, 'users', targetUid, col));
+              if (!snap.empty) {
+                await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+              }
+            },
+            deleteAuthAccount: async (targetUid) => {
+              try {
+                const idToken = await currentUser.value?.getIdToken();
+                if (idToken) {
+                  await fetch(`${PPT_ADMIN_PROXY_URL}/admin/delete-user`, {
+                    method: 'POST',
+                    headers: {
+                      'Authorization': `Bearer ${idToken}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ uid: targetUid }),
+                  });
+                }
+              } catch (_) {}
+            },
+            clearCache: clearAccessCache,
+          });
         }
 
         function confirmDeleteTeacher(req) {
@@ -2701,7 +2884,12 @@
 
         // --- Initialize Firebase Auth & Listeners ---
         onMounted(async () => {
-          window.addEventListener('online', () => { isOnline.value = true; });
+          window.addEventListener('online', () => {
+            isOnline.value = true;
+            if (currentUser.value && !serverAccessResolved) {
+              refreshUserAccess();
+            }
+          });
           window.addEventListener('offline', () => { isOnline.value = false; });
 
           try {
@@ -2717,6 +2905,7 @@
             enableIndexedDbPersistence(db).catch(() => {});
 
             onAuthStateChanged(auth, async (user) => {
+              const sessionSeq = ++authSessionSeq;
               resetSessionState();
               currentUser.value = user || null;
 
@@ -2734,6 +2923,7 @@
                   if (banSnap.exists()) initialBan = banSnap.data();
                 } catch {}
               }
+              if (sessionSeq !== authSessionSeq || currentUser.value?.uid !== user.uid) return;
 
               if (initialBan) {
                 evaluateCurrentGate(user, null, initialBan);
@@ -2742,7 +2932,10 @@
               }
 
               const access = await ensureAccessRecord(user);
-              currentAccessRecord.value = access;
+              if (sessionSeq !== authSessionSeq || currentUser.value?.uid !== user.uid) return;
+
+              const cached = readAccessCache(user.uid);
+              currentAccessRecord.value = access || (!isOnline.value ? cached : null);
               evaluateCurrentGate(user, access, null);
               watchUserAccess(user);
             });

@@ -107,7 +107,7 @@ test('resolveGateState enforces banned -> rejected -> subject -> pending -> auth
   assert.equal(ok.isAdmin, false);
 });
 
-test('resolveGateState handles offline cached approved user vs uncached offline user', () => {
+test('resolveGateState handles offline cached approved user, online reconnect grace, and uncached offline notice', () => {
   const core = loadPPTCore();
 
   const cachedOk = core.resolveGateState({
@@ -116,8 +116,19 @@ test('resolveGateState handles offline cached approved user vs uncached offline 
     bannedDoc: null,
     cachedAccess: { status: 'approved', role: 'teacher', teachingSubject: 'الرياضيات' },
     isOnline: false,
+    serverAccessResolved: false,
   });
   assert.equal(cachedOk.state, 'authenticated');
+
+  const reconnectGrace = core.resolveGateState({
+    uid: 't1',
+    accessDoc: null,
+    bannedDoc: null,
+    cachedAccess: { status: 'approved', role: 'teacher', teachingSubject: 'الرياضيات' },
+    isOnline: true,
+    serverAccessResolved: false,
+  });
+  assert.equal(reconnectGrace.state, 'authenticated');
 
   const uncachedOffline = core.resolveGateState({
     uid: 't1',
@@ -125,17 +136,86 @@ test('resolveGateState handles offline cached approved user vs uncached offline 
     bannedDoc: null,
     cachedAccess: null,
     isOnline: false,
+    serverAccessResolved: false,
   });
   assert.equal(uncachedOffline.state, 'login');
+  assert.ok(uncachedOffline.errorMessage && uncachedOffline.errorMessage.includes('Hors ligne'));
+
+  const onlineError = core.resolveGateState({
+    uid: 't1',
+    accessDoc: null,
+    bannedDoc: null,
+    cachedAccess: null,
+    isOnline: true,
+    serverAccessResolved: true,
+    accessError: 'Permission denied',
+  });
+  assert.equal(onlineError.state, 'login');
+  assert.ok(onlineError.errorMessage && onlineError.errorMessage.includes('Permission denied'));
 });
 
-test('shouldSeedStarterData waits for both snapshots to finish loading and avoids overwriting', () => {
+test('shouldSeedStarterData only runs once when online, non-cache snapshots finish with zero items', () => {
   const core = loadPPTCore();
-  assert.equal(core.shouldSeedStarterData({ classesLoaded: false, nodesLoaded: true, classesCount: 0, nodesCount: 0 }), false);
-  assert.equal(core.shouldSeedStarterData({ classesLoaded: true, nodesLoaded: false, classesCount: 0, nodesCount: 0 }), false);
-  assert.equal(core.shouldSeedStarterData({ classesLoaded: true, nodesLoaded: true, classesCount: 1, nodesCount: 0 }), false);
-  assert.equal(core.shouldSeedStarterData({ classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 2 }), false);
-  assert.equal(core.shouldSeedStarterData({ classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0 }), true);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: true, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: false, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: false, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: false, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: true, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: true }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 1, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 2, isOnline: true, classesFromCache: false, nodesFromCache: false }), false);
+  assert.equal(core.shouldSeedStarterData({ initialSeedCheckDone: false, classesLoaded: true, nodesLoaded: true, classesCount: 0, nodesCount: 0, isOnline: true, classesFromCache: false, nodesFromCache: false }), true);
+});
+
+test('executeTeacherPurge revokes access_requests/{uid} BEFORE deleting subcollections', async () => {
+  const core = loadPPTCore();
+  const ops = [];
+  await core.executeTeacherPurge({
+    uid: 'teacher_1',
+    deleteAccessRequest: async (uid) => ops.push(`delete:access_requests/${uid}`),
+    purgeCollection: async (uid, col) => ops.push(`purge:users/${uid}/${col}`),
+    deleteAuthAccount: async (uid) => ops.push(`auth:${uid}`),
+    clearCache: (uid) => ops.push(`cache:${uid}`),
+  });
+  assert.equal(ops[0], 'delete:access_requests/teacher_1');
+  assert.deepEqual(ops.slice(1, 4), [
+    'purge:users/teacher_1/classes',
+    'purge:users/teacher_1/nodes',
+    'purge:users/teacher_1/progress',
+  ]);
+  assert.equal(ops[4], 'auth:teacher_1');
+  assert.equal(ops[5], 'cache:teacher_1');
+});
+
+test('resolveMissingAccessAction checks banned_emails before assuming account deletion', async () => {
+  const core = loadPPTCore();
+  const banResult = await core.resolveMissingAccessAction({
+    uid: 'teacher_1',
+    email: 'Teacher@Example.com',
+    sawAccessRecord: true,
+    latestBan: null,
+    fetchBanDoc: async (emailKey) => (emailKey === 'teacher@example.com' ? { reason: 'Spam' } : null),
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(banResult)), { action: 'banned', banDoc: { reason: 'Spam' } });
+
+  const delResult = await core.resolveMissingAccessAction({
+    uid: 'teacher_1',
+    email: 'Teacher@Example.com',
+    sawAccessRecord: true,
+    latestBan: null,
+    fetchBanDoc: async () => null,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(delResult)), { action: 'deleted', banDoc: null });
+});
+
+test('toast container is mounted outside the authenticated v-else shell so auth gate toasts render', () => {
+  const html = fs.readFileSync(HTML_PATH, 'utf8');
+  const authShellIdx = html.indexOf('<!-- Mobile-First App Shell (Authenticated Only) -->');
+  const toastIdx = html.indexOf('<!-- Toast Notification');
+  const firstScriptIdx = html.indexOf('<script id="ppt-domain-helpers">');
+  assert.ok(authShellIdx > 0 && toastIdx > authShellIdx && firstScriptIdx > toastIdx);
+  const appEndMatches = [...html.slice(0, toastIdx).matchAll(/<\/div>\s*<!-- End App Shell -->/g)];
+  assert.equal(appEndMatches.length, 1, 'Toast Notification must sit outside the authenticated v-else shell');
 });
 
 test('sortAccessRequests places pending first, then approved, then rejected, and excludes admin delegation', () => {
