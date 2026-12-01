@@ -10,7 +10,12 @@
       "emailPassword": true,
       "googleSignIn": {
         "oAuthBrandDisplayName": "Suivi Pédagogique (PPT)",
-        "supportEmail": "business.ripaire@gmail.com"
+        "supportEmail": "business.ripaire@gmail.com",
+        "authorizedRedirectUris": [
+          "https://ripaire.github.io",
+          "http://localhost",
+          "http://127.0.0.1"
+        ]
       }
     }
   }
