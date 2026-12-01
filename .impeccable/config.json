@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-01T19:35:38.007Z",
+        "reason": "user confirmed: keeping original Program Progress Tracker Inter font and design language"
+      }
+    ]
+  }
+}

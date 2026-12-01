@@ -1,0 +1,10 @@
+name = "ppt-admin-proxy"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "ppt-ripaire"
+
+# Secrets configured in Cloudflare:
+#   FIREBASE_WEB_API_KEY
+#   FIREBASE_SA_JSON
