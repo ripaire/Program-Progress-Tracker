@@ -1237,7 +1237,7 @@
 
                 <span
                   class="shrink-0 text-[10px] font-bold px-2 py-0.5 rounded-full"
-                  :class="req.uid === adminUid
+                  :class="isAdminRequestRow(req)
                     ? 'bg-indigo-100 text-indigo-700'
                     : req.status === 'approved'
                       ? 'bg-emerald-100 text-emerald-700'
@@ -1245,7 +1245,7 @@
                         ? 'bg-rose-100 text-rose-700'
                         : 'bg-amber-100 text-amber-700'"
                 >
-                  {{ req.uid === adminUid ? 'Admin' : req.status === 'approved' ? 'Approuvé' : req.status === 'rejected' ? 'Refusé' : 'En attente' }}
+                  {{ isAdminRequestRow(req) ? 'Admin' : req.status === 'approved' ? 'Approuvé' : req.status === 'rejected' ? 'Refusé' : 'En attente' }}
                 </span>
               </div>
 
@@ -1255,7 +1255,7 @@
                 </span>
               </div>
 
-              <div v-if="req.uid !== adminUid" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+              <div v-if="!isAdminRequestRow(req)" class="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <button
                   v-if="req.status !== 'approved'"
                   type="button"
@@ -1396,7 +1396,7 @@
 
   <script id="ppt-domain-helpers">
     (function (root) {
-      const ADMIN_UID = 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1';
+      const ADMIN_EMAIL = 'youyouripaire@gmail.com';
       const TEACHING_SUBJECTS = [
         'الرياضيات',
         'اللغة العربية',
@@ -1423,8 +1423,14 @@
         return String(email || '').trim().toLowerCase();
       }
 
+      function isAdminUser(user) {
+        return Boolean(user && normalizeEmail(user.email) === ADMIN_EMAIL && user.emailVerified === true);
+      }
+
       function resolveGateState({
         uid,
+        email,
+        emailVerified,
         accessDoc,
         bannedDoc,
         cachedAccess,
@@ -1433,7 +1439,7 @@
         accessError = '',
       }) {
         if (!uid) return { state: 'login', isAdmin: false, reason: '', errorMessage: '' };
-        if (uid === ADMIN_UID) {
+        if (isAdminUser({ email, emailVerified })) {
           return { state: 'authenticated', isAdmin: true, reason: '', errorMessage: '' };
         }
         if (bannedDoc) {
@@ -1494,12 +1500,13 @@
 
       async function executeTeacherPurge({
         uid,
+        adminUid = '',
         deleteAccessRequest,
         purgeCollection,
         deleteAuthAccount,
         clearCache,
       }) {
-        if (!uid || uid === ADMIN_UID) return;
+        if (!uid || (adminUid && uid === adminUid)) return;
         // Revoke access_requests/{uid} FIRST so active teacher clients lose write access immediately
         await deleteAccessRequest(uid);
         for (const col of ['classes', 'nodes', 'progress']) {
@@ -1516,11 +1523,12 @@
       async function resolveMissingAccessAction({
         uid,
         email,
+        isAdmin = false,
         sawAccessRecord,
         latestBan,
         fetchBanDoc,
       }) {
-        if (!sawAccessRecord || !uid || uid === ADMIN_UID) {
+        if (!sawAccessRecord || !uid || isAdmin) {
           return { action: 'none', banDoc: null };
         }
         if (latestBan) {
@@ -1597,9 +1605,10 @@
       }
 
       root.PPTCore = {
-        ADMIN_UID,
+        ADMIN_EMAIL,
         TEACHING_SUBJECTS,
         normalizeEmail,
+        isAdminUser,
         resolveGateState,
         shouldSeedStarterData,
         executeTeacherPurge,
@@ -1658,7 +1667,7 @@
     createApp({
       setup() {
         // --- Auth Gate & Access Control State ---
-        const adminUid = PPTCore.ADMIN_UID;
+        const adminEmail = PPTCore.ADMIN_EMAIL;
         const teachingSubjects = PPTCore.TEACHING_SUBJECTS;
         const authGateState = ref('loading'); // 'loading' | 'login' | 'subject' | 'pending' | 'rejected' | 'banned' | 'authenticated'
         const isFileProtocol = window.location.protocol === 'file:';
@@ -1716,7 +1725,14 @@
         let unsubAdminRequests = null;
         let unsubAdminBanned = null;
 
-        const isAdmin = computed(() => Boolean(currentUser.value && currentUser.value.uid === adminUid));
+        const isAdmin = computed(() => PPTCore.isAdminUser(currentUser.value));
+        function isAdminRequestRow(req) {
+          return Boolean(
+            req &&
+            ((currentUser.value && req.uid === currentUser.value.uid && isAdmin.value) ||
+              (PPTCore.normalizeEmail(req.email) === adminEmail && req.role === 'admin'))
+          );
+        }
         const sortedAccessRequests = computed(() => PPTCore.sortAccessRequests(accessRequests.value));
         const pendingRequestsCount = computed(() => accessRequests.value.filter(r => r.status === 'pending').length);
         const userInitials = computed(() => getInitials(currentUser.value?.displayName || currentUser.value?.email || 'P'));
@@ -2431,7 +2447,7 @@
 
         // --- Access Gate & Onboarding ---
         async function ensureAccessRecord(user) {
-          const isSoleAdmin = user.uid === adminUid;
+          const isSoleAdmin = PPTCore.isAdminUser(user);
           const reqRef = doc(db, 'access_requests', user.uid);
           lastAccessError = '';
           try {
@@ -2487,10 +2503,11 @@
         async function refreshUserAccess() {
           if (!db || !currentUser.value) return;
           const user = currentUser.value;
+          const isSoleAdmin = PPTCore.isAdminUser(user);
           const emailKey = PPTCore.normalizeEmail(user.email);
           try {
             let banDoc = null;
-            if (emailKey && user.uid !== adminUid) {
+            if (emailKey && !isSoleAdmin) {
               const banSnap = await getDoc(doc(db, 'banned_emails', emailKey));
               if (banSnap.exists()) banDoc = banSnap.data();
             }
@@ -2501,7 +2518,7 @@
             const snap = await getDoc(doc(db, 'access_requests', user.uid));
             serverAccessResolved = true;
             if (!snap.exists()) {
-              if (user.uid !== adminUid) {
+              if (!isSoleAdmin) {
                 clearAccessCache(user.uid);
                 await signOutUser();
                 authError.value = 'Votre compte a été supprimé par l\'administrateur.';
@@ -2524,6 +2541,8 @@
           const cached = readAccessCache(user.uid);
           const result = PPTCore.resolveGateState({
             uid: user.uid,
+            email: user.email,
+            emailVerified: user.emailVerified,
             accessDoc,
             bannedDoc,
             cachedAccess: cached,
@@ -2665,7 +2684,7 @@
           if (activeSessionUid === user.uid) return;
           activeSessionUid = user.uid;
           attachUserDataListeners(user.uid);
-          if (user.uid === adminUid) {
+          if (PPTCore.isAdminUser(user)) {
             startAdminWatchers();
           } else {
             clearAdminListeners();
@@ -2674,12 +2693,13 @@
 
         function watchUserAccess(user) {
           clearAccessListeners();
+          const isSoleAdmin = PPTCore.isAdminUser(user);
           let latestAccess = currentAccessRecord.value;
           let latestBan = null;
           let sawAccessRecord = Boolean(latestAccess);
 
           const emailKey = PPTCore.normalizeEmail(user.email);
-          if (emailKey && user.uid !== adminUid) {
+          if (emailKey && !isSoleAdmin) {
             unsubBanned = onSnapshot(
               doc(db, 'banned_emails', emailKey),
               (snap) => {
@@ -2700,6 +2720,7 @@
                 const outcome = await PPTCore.resolveMissingAccessAction({
                   uid: user.uid,
                   email: user.email,
+                  isAdmin: isSoleAdmin,
                   sawAccessRecord,
                   latestBan,
                   fetchBanDoc: async (key) => {
@@ -2745,7 +2766,7 @@
         }
 
         async function setUserAccessDecision(uid, status) {
-          if (!isAdmin.value || !uid || uid === adminUid) return;
+          if (!isAdmin.value || !uid || uid === currentUser.value?.uid) return;
           try {
             await updateDoc(doc(db, 'access_requests', uid), {
               status,
@@ -2759,9 +2780,10 @@
         }
 
         async function purgeTeacherRecords(uid) {
-          if (!isAdmin.value || !uid || uid === adminUid) return;
+          if (!isAdmin.value || !uid || uid === currentUser.value?.uid) return;
           await PPTCore.executeTeacherPurge({
             uid,
+            adminUid: currentUser.value?.uid || '',
             deleteAccessRequest: async (targetUid) => {
               await deleteDoc(doc(db, 'access_requests', targetUid));
             },
@@ -2791,7 +2813,7 @@
         }
 
         function confirmDeleteTeacher(req) {
-          if (!isAdmin.value || !req?.uid || req.uid === adminUid) return;
+          if (!isAdmin.value || !req?.uid || isAdminRequestRow(req)) return;
           const label = req.displayName || req.email || req.uid;
           deleteModal.value = {
             open: true,
@@ -2819,13 +2841,13 @@
             bannedByUid: currentUser.value.uid,
             bannedAt: serverTimestamp(),
           });
-          if (uid && uid !== adminUid) {
+          if (uid && uid !== currentUser.value?.uid) {
             await purgeTeacherRecords(uid);
           }
         }
 
         function confirmBanTeacher(req) {
-          if (!isAdmin.value || !req?.email || req.uid === adminUid) return;
+          if (!isAdmin.value || !req?.email || isAdminRequestRow(req)) return;
           const emailKey = PPTCore.normalizeEmail(req.email);
           deleteModal.value = {
             open: true,
@@ -2917,7 +2939,7 @@
               authGateState.value = 'loading';
               const emailKey = PPTCore.normalizeEmail(user.email);
               let initialBan = null;
-              if (emailKey && user.uid !== adminUid) {
+              if (emailKey && !PPTCore.isAdminUser(user)) {
                 try {
                   const banSnap = await getDoc(doc(db, 'banned_emails', emailKey));
                   if (banSnap.exists()) initialBan = banSnap.data();
@@ -2947,7 +2969,8 @@
         });
 
         return {
-          adminUid,
+          adminEmail,
+          isAdminRequestRow,
           teachingSubjects,
           authGateState,
           isFileProtocol,

@@ -10,7 +10,14 @@
  */
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'ppt-ripaire';
-const ADMIN_UID = 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1';
+const ADMIN_EMAIL = 'youyouripaire@gmail.com';
+
+function isAdminUserRecord(user) {
+  return (
+    String(user?.email || '').trim().toLowerCase() === ADMIN_EMAIL &&
+    user?.emailVerified === true
+  );
+}
 
 function isAllowedOrigin(origin) {
   if (!origin) return false;
@@ -139,7 +146,7 @@ export default {
       }
 
       const callerUid = authCheck.user?.localId || '';
-      if (callerUid !== ADMIN_UID) {
+      if (!isAdminUserRecord(authCheck.user)) {
         return jsonResponse({ detail: 'Réservé à l\'administrateur.' }, 403, origin);
       }
 
@@ -151,7 +158,7 @@ export default {
       }
 
       const targetUid = String(body?.uid || '').trim();
-      if (!targetUid || targetUid === ADMIN_UID) {
+      if (!targetUid || targetUid === callerUid) {
         return jsonResponse({ detail: 'UID cible invalide.' }, 400, origin);
       }
 

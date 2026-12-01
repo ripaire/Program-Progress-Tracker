@@ -45,11 +45,12 @@ test('POST /admin/delete-user rejects missing Bearer token with 401', async () =
   assert.equal(res.status, 401);
 });
 
-test('POST /admin/delete-user rejects non-admin caller with 403', async () => {
+test('POST /admin/delete-user rejects non-admin or unverified admin email caller with 403', async () => {
   const originalFetch = globalThis.fetch;
+  let lookupUser = { localId: 'teacher_999', email: 't@example.com', emailVerified: true };
   globalThis.fetch = async (url) => {
     if (String(url).includes('accounts:lookup')) {
-      return new Response(JSON.stringify({ users: [{ localId: 'teacher_999', email: 't@example.com' }] }), {
+      return new Response(JSON.stringify({ users: [lookupUser] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -66,8 +67,12 @@ test('POST /admin/delete-user rejects non-admin caller with 403', async () => {
       },
       body: JSON.stringify({ uid: 'teacher_123' }),
     });
-    const res = await worker.fetch(req, { FIREBASE_WEB_API_KEY: 'key' });
-    assert.equal(res.status, 403);
+    const res1 = await worker.fetch(req, { FIREBASE_WEB_API_KEY: 'key' });
+    assert.equal(res1.status, 403);
+
+    lookupUser = { localId: 'spoof_uid', email: 'youyouripaire@gmail.com', emailVerified: false };
+    const res2 = await worker.fetch(req, { FIREBASE_WEB_API_KEY: 'key' });
+    assert.equal(res2.status, 403);
   } finally {
     globalThis.fetch = originalFetch;
   }
@@ -77,7 +82,7 @@ test('POST /admin/delete-user rejects self-deletion of admin UID with 400', asyn
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('accounts:lookup')) {
-      return new Response(JSON.stringify({ users: [{ localId: 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' }] }), {
+      return new Response(JSON.stringify({ users: [{ localId: 'admin_ppt_uid', email: 'youyouripaire@gmail.com', emailVerified: true }] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -92,7 +97,7 @@ test('POST /admin/delete-user rejects self-deletion of admin UID with 400', asyn
         'Content-Type': 'application/json',
         Origin: 'https://ripaire.github.io',
       },
-      body: JSON.stringify({ uid: 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' }),
+      body: JSON.stringify({ uid: 'admin_ppt_uid' }),
     });
     const res = await worker.fetch(req, { FIREBASE_WEB_API_KEY: 'key' });
     assert.equal(res.status, 400);
@@ -105,7 +110,7 @@ test('POST /admin/delete-user returns clean non-fatal response when FIREBASE_SA_
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url) => {
     if (String(url).includes('accounts:lookup')) {
-      return new Response(JSON.stringify({ users: [{ localId: 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' }] }), {
+      return new Response(JSON.stringify({ users: [{ localId: 'admin_ppt_uid', email: 'youyouripaire@gmail.com', emailVerified: true }] }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });

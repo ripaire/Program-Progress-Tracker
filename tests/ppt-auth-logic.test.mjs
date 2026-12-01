@@ -23,18 +23,23 @@ test('normalizeEmail trims and lowercases email addresses', () => {
   assert.equal(core.normalizeEmail(null), '');
 });
 
-test('ADMIN_UID matches sole admin and TEACHING_SUBJECTS has 19 subjects', () => {
+test('ADMIN_EMAIL matches youyouripaire@gmail.com and TEACHING_SUBJECTS has 19 subjects', () => {
   const core = loadPPTCore();
-  assert.equal(core.ADMIN_UID, 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1');
+  assert.equal(core.ADMIN_EMAIL, 'youyouripaire@gmail.com');
+  assert.equal(core.isAdminUser({ email: 'YouYouRipaire@gmail.com', emailVerified: true }), true);
+  assert.equal(core.isAdminUser({ email: 'youyouripaire@gmail.com', emailVerified: false }), false);
+  assert.equal(core.isAdminUser({ email: 'teacher@gmail.com', emailVerified: true }), false);
   assert.equal(core.TEACHING_SUBJECTS.length, 19);
   assert.ok(core.TEACHING_SUBJECTS.includes('الرياضيات'));
   assert.ok(core.TEACHING_SUBJECTS.includes('اللغة الفرنسية'));
 });
 
-test('resolveGateState grants sole admin immediate authenticated access even without subject', () => {
+test('resolveGateState grants verified youyouripaire@gmail.com immediate authenticated admin access even without subject', () => {
   const core = loadPPTCore();
   const res = core.resolveGateState({
-    uid: 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1',
+    uid: 'any_ppt_uid',
+    email: 'youyouripaire@gmail.com',
+    emailVerified: true,
     accessDoc: null,
     bannedDoc: { reason: 'ignored' },
     cachedAccess: null,
@@ -42,6 +47,17 @@ test('resolveGateState grants sole admin immediate authenticated access even wit
   });
   assert.equal(res.state, 'authenticated');
   assert.equal(res.isAdmin, true);
+
+  const unverified = core.resolveGateState({
+    uid: 'any_ppt_uid',
+    email: 'youyouripaire@gmail.com',
+    emailVerified: false,
+    accessDoc: { status: 'pending', role: 'teacher', teachingSubject: '' },
+    bannedDoc: null,
+    isOnline: true,
+  });
+  assert.equal(unverified.state, 'subject');
+  assert.equal(unverified.isAdmin, false);
 });
 
 test('resolveGateState enforces banned -> rejected -> subject -> pending -> authenticated for teachers', () => {

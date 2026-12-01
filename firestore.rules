@@ -15,7 +15,7 @@ rules_version = '2';
 //   - displayName: string (required key, empty string allowed, size 0..120) - User display name
 //   - photoUrl: string (required key, empty string allowed, size 0..500) - User avatar URL
 //   - status: string (required, in ['pending', 'approved', 'rejected']) - Approval state
-//   - role: string (required, in ['teacher', 'admin']) - User role (sole admin UID only for 'admin')
+//   - role: string (required, in ['teacher', 'admin']) - User role (sole verified-email admin's own UID only for 'admin')
 //   - requestedAt: timestamp (required, == request.time on create, immutable on update) - Request creation timestamp
 //   - updatedAt: timestamp (required, == request.time) - Server-assigned update timestamp
 //   - teachingSubject: string (optional, '' or one of 19 allowed Arabic subjects; owner may set once from missing/empty to non-empty) - Teacher's specialty
@@ -121,15 +121,20 @@ service cloud.firestore {
       return value is timestamp && value == request.time;
     }
 
-    // Sole hardcoded admin (two-role model: admin and teacher only; no delegated admins)
+    // Sole verified-email admin (two-role model: admin and teacher only; no delegated admins)
     function isAdmin() {
-      return isAuthenticated() && request.auth.uid == 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1';
+      return isAuthenticated() &&
+        ('email' in request.auth.token) &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'youyouripaire@gmail.com' &&
+        ('email_verified' in request.auth.token) &&
+        request.auth.token.email_verified == true;
     }
 
     // Check if the authenticated user is banned via normalized email (sole admin is exempt)
     function isBannedUser() {
       return isAuthenticated() &&
-        request.auth.uid != 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' &&
+        !isAdmin() &&
         ('email' in request.auth.token) &&
         request.auth.token.email is string &&
         exists(/databases/$(database)/documents/banned_emails/$(request.auth.token.email.lower()));
@@ -328,7 +333,8 @@ service cloud.firestore {
       allow create: if (
         isAdmin() &&
         isValidAccessRequest(request.resource.data, uid) &&
-        request.resource.data.requestedAt == request.time
+        request.resource.data.requestedAt == request.time &&
+        (uid == request.auth.uid || request.resource.data.role == 'teacher')
       ) || (
         isOwner(uid) &&
         uidUnchanged() &&
@@ -344,7 +350,7 @@ service cloud.firestore {
         isValidAccessRequest(request.resource.data, uid) &&
         request.resource.data.uid == resource.data.uid &&
         request.resource.data.requestedAt == resource.data.requestedAt &&
-        (uid == 'o7Y0i3dIobPnKOUA8jG7YyYsh6r1' || request.resource.data.role == 'teacher')
+        (uid == request.auth.uid || request.resource.data.role == 'teacher')
       ) || (
         isOwner(uid) &&
         uidNotModified() &&
