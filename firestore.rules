@@ -7,6 +7,14 @@ rules_version = '2';
 // This security rules file assumes the following data structures for
 // project "ppt-ripaire" (Suivi Pédagogique - PPT):
 //
+// Collection path: app_settings
+// Document ID: global (singleton public application configuration)
+// Fields (all 4 required on create and update; no extra fields allowed):
+//   - appName: string (required key, empty string allowed so default title localizes dynamically, size 0..80) - Custom application title
+//   - sharedStorageEnabled: bool (required) - Whether shared storage mode is enabled globally
+//   - updatedByUid: string (required, == request.auth.uid, size 1..128) - Admin UID who last updated settings
+//   - updatedAt: timestamp (required, == request.time) - Server-assigned update timestamp
+//
 // Collection path: access_requests
 // Document ID: {uid} (user approval & role record)
 // Fields (8 required on create and update; 1 optional allowed; no extra fields):
@@ -187,6 +195,23 @@ service cloud.firestore {
     // Domain Validators (Used in BOTH create and update)
     // ===============================================================
 
+    function isValidAppSettings(data) {
+      let allowedFields = [
+        'appName',
+        'sharedStorageEnabled',
+        'updatedByUid',
+        'updatedAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(allowedFields) &&
+        validStringLength(data.appName, 0, 80) &&
+        data.sharedStorageEnabled is bool &&
+        validStringLength(data.updatedByUid, 1, 128) &&
+        data.updatedByUid == request.auth.uid &&
+        isServerTimestamp(data.updatedAt);
+    }
+
     function isValidAccessRequest(data, uid) {
       let requiredFields = [
         'uid',
@@ -313,6 +338,13 @@ service cloud.firestore {
     // ===============================================================
     // Collection & Document Rules
     // ===============================================================
+
+    // Global application settings singleton (app_settings/global)
+    match /app_settings/{docId} {
+      allow read: if docId == 'global';
+      allow create, update: if docId == 'global' && isAdmin() && isValidAppSettings(request.resource.data);
+      allow delete: if false;
+    }
 
     // Definitive email ban records (document ID is normalized lowercase email)
     match /banned_emails/{emailKey} {
