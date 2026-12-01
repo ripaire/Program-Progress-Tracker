@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Suivi Pédagogique</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      background-color: #f1f5f9;
+    }
+    /* Hide scrollbars for horizontal chips & breadcrumbs */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    [v-cloak] {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased">
+
+  <div id="app" v-cloak class="min-h-screen flex justify-center">
+    <!-- Mobile-First App Shell -->
+    <div class="w-full max-w-md min-h-screen bg-slate-50 shadow-2xl shadow-slate-300/60 flex flex-col relative overflow-x-hidden">
+
+      <!-- Sticky Top Bar -->
+      <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 pt-3 pb-2.5">
+        <div class="flex items-center justify-between mb-2.5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+              </svg>
+            </div>
+            <div>
+              <h1 class="text-base font-bold text-slate-900 leading-tight">Suivi Pédagogique</h1>
+              <p class="text-[11px] font-medium text-slate-500">
+                <span v-if="syncStatus === 'synced'" class="inline-flex items-center gap-1 text-emerald-600">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Synchronisé
+                </span>
+                <span v-else-if="syncStatus === 'loading'" class="inline-flex items-center gap-1 text-indigo-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse"></span> Chargement...
+                </span>
+                <span v-else class="inline-flex items-center gap-1 text-amber-600">
+                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Mode local
+                </span>
+              </p>
+            </div>
+          </div>
+
+          <!-- Quick Add Button -->
+          <button
+            v-if="activeTab === 'programme' && !selectedSeanceId"
+            @click="openCreateNodeModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>{{ nextLevelLabel }}</span>
+          </button>
+
+          <button
+            v-if="activeTab === 'classes'"
+            @click="openClassModal()"
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm shadow-indigo-200 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+            </svg>
+            <span>Classe</span>
+          </button>
+        </div>
+
+        <!-- Active Class Switcher (Shown in Programme tab) -->
+        <div v-if="activeTab === 'programme'" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+          <button
+            v-for="cls in classes"
+            :key="cls.id"
+            @click="activeClassId = cls.id"
+            class="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition active:scale-95"
+            :class="activeClassId === cls.id
+              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm shadow-indigo-200'
+              : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+          >
+            <span>{{ cls.name }}</span>
+            <span
+              class="text-[10px] px-1.5 py-0.5 rounded-full"
+              :class="activeClassId === cls.id ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'"
+            >
+              {{ getClassOverallProgress(cls.id) }}%
+            </span>
+          </button>
+
+          <button
+            v-if="classes.length === 0"
+            @click="openClassModal()"
+            class="shrink-0 flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-200"
+          >
+            + Créer votre première classe
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 px-4 pt-4 pb-24">
+
+        <!-- Loading Skeleton -->
+        <div v-if="isLoading" class="space-y-3 py-6">
+          <div class="h-20 bg-white rounded-2xl border border-slate-200/70 animate-pulse"></div>
+          <div class="h-20 bg-white rounded-2xl border border-slate-200/70 animate-pulse"></div>
+          <div class="h-20 bg-white rounded-2xl border border-slate-200/70 animate-pulse"></div>
+        </div>
+
+        <!-- ==================== TAB 1: PROGRAMME ==================== -->
+        <div v-else-if="activeTab === 'programme'">
+
+          <!-- SEANCE DETAIL VIEW -->
+          <div v-if="selectedSeance" class="space-y-4">
+            <!-- Back Button -->
+            <button
+              @click="selectedSeanceId = null"
+              class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 py-1"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+              </svg>
+              <span>Retour à {{ currentFolder ? currentFolder.title : 'Programme' }}</span>
+            </button>
+
+            <!-- Séance Header Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider bg-indigo-50 text-indigo-700 mb-1.5">
+                    Séance
+                  </span>
+                  <h2 class="text-lg font-bold text-slate-900 leading-snug">{{ selectedSeance.title }}</h2>
+                </div>
+                <button
+                  @click="openEditNodeModal(selectedSeance)"
+                  class="p-2 rounded-xl text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                  title="Renommer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                  </svg>
+                </button>
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                Classe active : <span class="font-semibold text-slate-700">{{ activeClass ? activeClass.name : 'Aucune classe' }}</span>
+              </p>
+            </div>
+
+            <!-- Independent Class Progress Card -->
+            <div v-if="activeClass" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+              <div class="flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Avancement ({{ activeClass.name }})</h3>
+                <span v-if="currentSeanceProgress.updatedAt" class="text-[11px] text-slate-400">
+                  MàJ {{ formatDate(currentSeanceProgress.updatedAt) }}
+                </span>
+              </div>
+
+              <!-- Status Selector -->
+              <div class="grid grid-cols-3 gap-2">
+                <button
+                  @click="updateSeanceStatus('todo')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-semibold border transition flex flex-col items-center gap-1 active:scale-95"
+                  :class="currentSeanceProgress.status === 'todo'
+                    ? 'bg-slate-800 text-white border-slate-800 shadow-sm'
+                    : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+                >
+                  <span class="w-2 h-2 rounded-full" :class="currentSeanceProgress.status === 'todo' ? 'bg-slate-300' : 'bg-slate-400'"></span>
+                  <span>À faire</span>
+                </button>
+
+                <button
+                  @click="updateSeanceStatus('in_progress')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-semibold border transition flex flex-col items-center gap-1 active:scale-95"
+                  :class="currentSeanceProgress.status === 'in_progress'
+                    ? 'bg-amber-500 text-white border-amber-500 shadow-sm shadow-amber-200'
+                    : 'bg-amber-50/60 text-amber-700 border-amber-200/80 hover:bg-amber-50'"
+                >
+                  <span class="w-2 h-2 rounded-full" :class="currentSeanceProgress.status === 'in_progress' ? 'bg-white' : 'bg-amber-500'"></span>
+                  <span>En cours</span>
+                </button>
+
+                <button
+                  @click="updateSeanceStatus('done')"
+                  class="py-2.5 px-2 rounded-xl text-xs font-semibold border transition flex flex-col items-center gap-1 active:scale-95"
+                  :class="currentSeanceProgress.status === 'done'
+                    ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm shadow-emerald-200'
+                    : 'bg-emerald-50/60 text-emerald-700 border-emerald-200/80 hover:bg-emerald-50'"
+                >
+                  <span class="w-2 h-2 rounded-full" :class="currentSeanceProgress.status === 'done' ? 'bg-white' : 'bg-emerald-500'"></span>
+                  <span>Terminé</span>
+                </button>
+              </div>
+
+              <!-- Point d'arrêt / Note -->
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  Point d'arrêt / Note pour {{ activeClass.name }}
+                </label>
+                <textarea
+                  v-model="noteDraft"
+                  rows="3"
+                  placeholder="Ex: Arrêté à l'exercice 2 page 14, revoir la règle d'accord la prochaine séance..."
+                  class="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition"
+                ></textarea>
+                <div class="flex justify-end mt-2">
+                  <button
+                    @click="saveSeanceNote()"
+                    class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold shadow-sm transition"
+                  >
+                    Enregistrer la note
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Shared Pedagogical Files Card -->
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Fichiers pédagogiques</h3>
+                  <p class="text-[11px] text-slate-500">Partagés entre toutes les classes (zéro duplication)</p>
+                </div>
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition active:scale-95">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                  </svg>
+                  <span>Ajouter</span>
+                  <input
+                    type="file"
+                    class="hidden"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx"
+                    @change="handleFileUpload"
+                  />
+                </label>
+              </div>
+
+              <!-- File List -->
+              <div v-if="selectedSeance.files && selectedSeance.files.length > 0" class="space-y-2">
+                <div
+                  v-for="file in selectedSeance.files"
+                  :key="file.id"
+                  class="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-slate-50 border border-slate-200/70"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <!-- File Type Badge -->
+                    <div
+                      class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 text-[10px] font-bold uppercase"
+                      :class="getFileBadgeClass(file.ext)"
+                    >
+                      {{ file.ext }}
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-semibold text-slate-800 truncate">{{ file.name }}</p>
+                      <p class="text-[11px] text-slate-400">
+                        {{ formatFileSize(file.size) }}
+                        <span v-if="!file.dataUrl && !sessionFileUrls[file.id]" class="text-amber-600 ml-1">• Ré-importer pour ouvrir</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button
+                      @click="downloadFile(file)"
+                      class="p-2 rounded-lg text-indigo-600 hover:bg-indigo-100/70 transition"
+                      title="Ouvrir / Télécharger"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                      </svg>
+                    </button>
+                    <button
+                      @click="removeFile(file.id)"
+                      class="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                      title="Supprimer"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div v-else class="text-center py-6 rounded-xl border border-dashed border-slate-200 bg-slate-50/50">
+                <p class="text-xs font-medium text-slate-500">Aucun fichier attaché</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">PDF, Word (.doc/.docx) ou Excel (.xls/.xlsx)</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- FOLDER / FILE MANAGER VIEW -->
+          <div v-else class="space-y-3">
+            <!-- Breadcrumb Bar -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+              <button
+                v-if="currentFolderId"
+                @click="goBack()"
+                class="shrink-0 w-7 h-7 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:text-indigo-600 active:scale-95 transition"
+                title="Retour"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+                </svg>
+              </button>
+
+              <button
+                @click="currentFolderId = null"
+                class="shrink-0 text-xs font-semibold px-2 py-1 rounded-lg transition"
+                :class="!currentFolderId ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-200/60'"
+              >
+                Programme
+              </button>
+
+              <template v-for="(crumb, idx) in breadcrumbs" :key="crumb.id">
+                <svg class="w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+                </svg>
+                <button
+                  @click="currentFolderId = crumb.id"
+                  class="shrink-0 text-xs font-semibold px-2 py-1 rounded-lg max-w-[140px] truncate transition"
+                  :class="idx === breadcrumbs.length - 1 ? 'bg-indigo-50 text-indigo-700' : 'text-slate-500 hover:bg-slate-200/60'"
+                >
+                  {{ crumb.title }}
+                </button>
+              </template>
+            </div>
+
+            <!-- Current Level Header -->
+            <div class="flex items-center justify-between px-0.5">
+              <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+                {{ currentLevelPluralLabel }} ({{ currentChildren.length }})
+              </h2>
+              <span v-if="activeClass" class="text-[11px] font-medium text-slate-500">
+                Progression : <strong class="text-emerald-600">{{ getFolderProgress(currentFolderId) }}%</strong>
+              </span>
+            </div>
+
+            <!-- Empty State -->
+            <div v-if="currentChildren.length === 0" class="bg-white rounded-2xl p-8 border border-dashed border-slate-200 text-center">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-500 flex items-center justify-center mx-auto mb-3">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+                </svg>
+              </div>
+              <p class="text-sm font-semibold text-slate-700">Aucun élément ici</p>
+              <p class="text-xs text-slate-400 mt-1 mb-4">Créez votre premier élément pour structurer ce dossier.</p>
+              <button
+                @click="openCreateNodeModal()"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+              >
+                + Ajouter {{ nextLevelLabel }}
+              </button>
+            </div>
+
+            <!-- Items List (Folders or Séances) -->
+            <div v-else class="space-y-2.5">
+              <div
+                v-for="item in currentChildren"
+                :key="item.id"
+                @click="openNode(item)"
+                class="bg-white rounded-2xl p-3.5 border border-slate-200/80 shadow-sm hover:border-indigo-300 active:scale-[0.99] transition cursor-pointer"
+              >
+                <!-- FOLDER CARD (Trimestre, Projet, Séquence) -->
+                <div v-if="item.type !== 'seance'">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" :class="getFolderIconBg(item.type)">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+                        </svg>
+                      </div>
+                      <div class="min-w-0">
+                        <h3 class="text-sm font-bold text-slate-900 truncate">{{ item.title }}</h3>
+                        <p class="text-[11px] text-slate-400 mt-0.5">
+                          {{ getDescendantSeanceCount(item.id) }} séance(s)
+                        </p>
+                      </div>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex items-center gap-0.5 shrink-0" @click.stop>
+                      <button
+                        @click="openEditNodeModal(item)"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                        title="Modifier"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                        </svg>
+                      </button>
+                      <button
+                        @click="confirmDeleteNode(item)"
+                        class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                        title="Supprimer"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Dynamic Progress Bar for Active Class -->
+                  <div class="mt-3 flex items-center gap-2.5">
+                    <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                      <div
+                        class="h-full rounded-full transition-all duration-300"
+                        :class="getFolderProgress(item.id) === 100 ? 'bg-emerald-500' : 'bg-indigo-500'"
+                        :style="{ width: getFolderProgress(item.id) + '%' }"
+                      ></div>
+                    </div>
+                    <span class="text-[11px] font-bold w-8 text-right" :class="getFolderProgress(item.id) === 100 ? 'text-emerald-600' : 'text-slate-600'">
+                      {{ getFolderProgress(item.id) }}%
+                    </span>
+                  </div>
+                </div>
+
+                <!-- SEANCE CARD (Level 4) -->
+                <div v-else class="flex items-start justify-between gap-2.5">
+                  <div class="flex items-start gap-3 min-w-0">
+                    <!-- Quick Status Toggle Circle -->
+                    <button
+                      @click.stop="cycleSeanceStatus(item.id)"
+                      class="mt-0.5 w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 transition active:scale-90"
+                      :class="getStatusCircleClass(getSeanceProgress(activeClassId, item.id).status)"
+                      title="Changer le statut"
+                    >
+                      <svg v-if="getSeanceProgress(activeClassId, item.id).status === 'done'" class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                      </svg>
+                      <span v-else-if="getSeanceProgress(activeClassId, item.id).status === 'in_progress'" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    </button>
+
+                    <div class="min-w-0">
+                      <h3
+                        class="text-sm font-semibold leading-snug"
+                        :class="getSeanceProgress(activeClassId, item.id).status === 'done' ? 'text-slate-400 line-through' : 'text-slate-900'"
+                      >
+                        {{ item.title }}
+                      </h3>
+
+                      <!-- Badges: Status + Files count -->
+                      <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                        <span
+                          class="text-[10px] font-semibold px-2 py-0.5 rounded-md"
+                          :class="getStatusBadgeClass(getSeanceProgress(activeClassId, item.id).status)"
+                        >
+                          {{ getStatusLabel(getSeanceProgress(activeClassId, item.id).status) }}
+                        </span>
+
+                        <span
+                          v-if="item.files && item.files.length > 0"
+                          class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600"
+                        >
+                          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+                          </svg>
+                          {{ item.files.length }} fichier(s)
+                        </span>
+                      </div>
+
+                      <!-- Note Preview -->
+                      <p
+                        v-if="getSeanceProgress(activeClassId, item.id).note"
+                        class="text-[11px] text-slate-500 mt-1.5 line-clamp-1 bg-slate-50 px-2 py-1 rounded-lg border border-slate-100"
+                      >
+                        📝 {{ getSeanceProgress(activeClassId, item.id).note }}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-0.5 shrink-0" @click.stop>
+                    <button
+                      @click="confirmDeleteNode(item)"
+                      class="p-1.5 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 transition"
+                      title="Supprimer"
+                    >
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ==================== TAB 2: CLASSES OVERVIEW ==================== -->
+        <div v-else-if="activeTab === 'classes'" class="space-y-3">
+          <div class="flex items-center justify-between px-0.5">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Mes Classes ({{ classes.length }})
+            </h2>
+            <span class="text-[11px] text-slate-400">Rappel rapide avant le cours</span>
+          </div>
+
+          <div v-if="classes.length === 0" class="bg-white rounded-2xl p-8 border border-dashed border-slate-200 text-center">
+            <p class="text-sm font-semibold text-slate-700">Aucune classe configurée</p>
+            <p class="text-xs text-slate-400 mt-1 mb-4">Ajoutez vos classes pour suivre leur progression séparément.</p>
+            <button
+              @click="openClassModal()"
+              class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+            >
+              + Nouvelle Classe
+            </button>
+          </div>
+
+          <div
+            v-for="cls in classes"
+            :key="cls.id"
+            class="bg-white rounded-2xl p-4 border shadow-sm transition"
+            :class="activeClassId === cls.id ? 'border-indigo-400 ring-2 ring-indigo-500/10' : 'border-slate-200/80'"
+          >
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="text-base font-bold text-slate-900">{{ cls.name }}</h3>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full" :class="getFiliereBadgeClass(cls.filiere)">
+                    {{ cls.filiere }}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-400 mt-0.5">
+                  {{ getClassCompletedCount(cls.id) }} / {{ totalSeanceCount }} séances terminées
+                </p>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button
+                  @click="openClassModal(cls)"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition"
+                  title="Modifier"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                  </svg>
+                </button>
+                <button
+                  @click="confirmDeleteClass(cls)"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition"
+                  title="Supprimer"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- Overall Progress Bar -->
+            <div class="mt-3 flex items-center gap-2.5">
+              <div class="flex-1 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-300"
+                  :class="getClassOverallProgress(cls.id) === 100 ? 'bg-emerald-500' : 'bg-indigo-600'"
+                  :style="{ width: getClassOverallProgress(cls.id) + '%' }"
+                ></div>
+              </div>
+              <span class="text-xs font-bold text-slate-700 w-9 text-right">
+                {{ getClassOverallProgress(cls.id) }}%
+              </span>
+            </div>
+
+            <!-- Latest Point d'arrêt -->
+            <div class="mt-3.5 p-3 rounded-xl bg-slate-50 border border-slate-100">
+              <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">Dernier point d'arrêt</p>
+              <template v-if="getLatestStoppingPoint(cls.id)">
+                <p class="text-xs font-semibold text-slate-800">
+                  {{ getLatestStoppingPoint(cls.id).seanceTitle }}
+                  <span class="ml-1 text-[10px] font-medium px-1.5 py-0.5 rounded" :class="getStatusBadgeClass(getLatestStoppingPoint(cls.id).status)">
+                    {{ getStatusLabel(getLatestStoppingPoint(cls.id).status) }}
+                  </span>
+                </p>
+                <p v-if="getLatestStoppingPoint(cls.id).note" class="text-xs text-slate-600 mt-1">
+                  « {{ getLatestStoppingPoint(cls.id).note }} »
+                </p>
+                <p class="text-[10px] text-slate-400 mt-1">
+                  Mis à jour le {{ formatDate(getLatestStoppingPoint(cls.id).updatedAt) }}
+                </p>
+              </template>
+              <p v-else class="text-xs text-slate-400 italic">Aucune séance enregistrée pour le moment.</p>
+            </div>
+
+            <!-- Action Button -->
+            <button
+              @click="selectClassAndGoToProgramme(cls.id)"
+              class="mt-3 w-full py-2.5 rounded-xl text-xs font-semibold transition active:scale-[0.98]"
+              :class="activeClassId === cls.id
+                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                : 'bg-slate-900 hover:bg-slate-800 text-white'"
+            >
+              {{ activeClassId === cls.id ? 'Voir le programme (Classe active)' : 'Ouvrir le programme pour cette classe' }}
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Bottom Navigation Bar -->
+      <nav class="fixed bottom-0 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-6 py-2 flex items-center justify-around z-30">
+        <button
+          @click="activeTab = 'programme'"
+          class="flex flex-col items-center gap-1 px-5 py-1.5 rounded-xl transition"
+          :class="activeTab === 'programme' ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Programme</span>
+        </button>
+
+        <button
+          @click="activeTab = 'classes'; selectedSeanceId = null"
+          class="flex flex-col items-center gap-1 px-5 py-1.5 rounded-xl transition"
+          :class="activeTab === 'classes' ? 'text-indigo-600' : 'text-slate-400 hover:text-slate-600'"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
+          </svg>
+          <span class="text-[11px] font-semibold">Classes</span>
+        </button>
+      </nav>
+
+      <!-- ==================== MODAL: CREATE / EDIT NODE ==================== -->
+      <div v-if="nodeModal.open" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" @click.self="nodeModal.open = false">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">
+              {{ nodeModal.editingId ? 'Modifier' : 'Ajouter' }} {{ nodeModal.typeLabel }}
+            </h3>
+            <button @click="nodeModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- Quick-select pedagogical phases for Séance -->
+          <div v-if="nodeModal.type === 'seance' && !nodeModal.editingId" class="space-y-2">
+            <p class="text-[11px] font-semibold text-slate-500">Phases pédagogiques rapides :</p>
+            <div class="flex flex-wrap gap-1.5">
+              <button
+                v-for="phase in pedagogicalPhases"
+                :key="phase"
+                type="button"
+                @click="nodeModal.title = phase"
+                class="text-[11px] font-medium px-2.5 py-1.5 rounded-xl border transition active:scale-95"
+                :class="nodeModal.title === phase
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-indigo-50 hover:border-indigo-200'"
+              >
+                {{ phase }}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Titre</label>
+            <input
+              v-model="nodeModal.title"
+              type="text"
+              :placeholder="'Ex: ' + nodeModal.placeholder"
+              @keyup.enter="saveNode()"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button
+              @click="nodeModal.open = false"
+              class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition"
+            >
+              Annuler
+            </button>
+            <button
+              @click="saveNode()"
+              :disabled="!nodeModal.title.trim()"
+              class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-40 transition"
+            >
+              Enregistrer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: CREATE / EDIT CLASS ==================== -->
+      <div v-if="classModal.open" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" @click.self="classModal.open = false">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-5 shadow-2xl space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-bold text-slate-900">
+              {{ classModal.editingId ? 'Modifier la classe' : 'Nouvelle classe' }}
+            </h3>
+            <button @click="classModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nom de la classe</label>
+            <input
+              v-model="classModal.name"
+              type="text"
+              placeholder="Ex: 1ère AS Scientifique 1"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Filière</label>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <button
+                v-for="f in ['Scientifique', 'Lettres', 'Langues', 'Gestion']"
+                :key="f"
+                type="button"
+                @click="classModal.filiere = f"
+                class="text-xs font-semibold px-3 py-1.5 rounded-xl border transition"
+                :class="classModal.filiere === f
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'"
+              >
+                {{ f }}
+              </button>
+            </div>
+            <input
+              v-model="classModal.filiere"
+              type="text"
+              placeholder="Ou saisir une autre filière..."
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </div>
+
+          <div class="flex items-center gap-2 pt-1">
+            <button
+              @click="classModal.open = false"
+              class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition"
+            >
+              Annuler
+            </button>
+            <button
+              @click="saveClass()"
+              :disabled="!classModal.name.trim()"
+              class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-40 transition"
+            >
+              Enregistrer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ==================== MODAL: CONFIRM DELETE ==================== -->
+      <div v-if="deleteModal.open" class="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" @click.self="deleteModal.open = false">
+        <div class="w-full max-w-xs bg-white rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">{{ deleteModal.title }}</h3>
+            <p class="text-xs text-slate-500 mt-1">{{ deleteModal.message }}</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              @click="deleteModal.open = false"
+              class="flex-1 py-2.5 rounded-xl bg-slate-100 text-slate-600 text-xs font-semibold hover:bg-slate-200 transition"
+            >
+              Annuler
+            </button>
+            <button
+              @click="executeDelete()"
+              class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-semibold hover:bg-rose-700 transition"
+            >
+              Supprimer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toast Notification -->
+      <transition
+        enter-active-class="transition ease-out duration-200"
+        enter-from-class="opacity-0 translate-y-2"
+        enter-to-class="opacity-100 translate-y-0"
+        leave-active-class="transition ease-in duration-150"
+        leave-from-class="opacity-100 translate-y-0"
+        leave-to-class="opacity-0 translate-y-2"
+      >
+        <div
+          v-if="toast.visible"
+          class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-slate-900 text-white text-xs font-semibold shadow-lg whitespace-nowrap"
+        >
+          {{ toast.message }}
+        </div>
+      </transition>
+
+    </div>
+  </div>
+
+  <!-- Application Logic & Firebase Integration -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const { createApp, ref, computed, watch, onMounted } = Vue;
+
+    createApp({
+      setup() {
+        // --- Core UI State ---
+        const activeTab = ref('programme');
+        const activeClassId = ref(null);
+        const currentFolderId = ref(null);
+        const selectedSeanceId = ref(null);
+        const isLoading = ref(true);
+        const syncStatus = ref('loading'); // 'loading' | 'synced' | 'local'
+
+        // --- Data Collections ---
+        const classes = ref([]);
+        const nodes = ref([]);
+        const progressMap = ref({}); // key: `${classId}_${seanceId}` -> progress doc
+        const sessionFileUrls = ref({}); // fallback object URLs for large files (>450KB)
+
+        // --- Firebase Handles ---
+        let db = null;
+        let auth = null;
+        const currentUser = ref(null);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'suivi-pedagogique-app';
+        let useFirebase = false;
+        let seededStarterData = false;
+
+        // --- Drafts & Modals ---
+        const noteDraft = ref('');
+        const toast = ref({ visible: false, message: '' });
+
+        const nodeModal = ref({
+          open: false,
+          editingId: null,
+          type: 'trimestre',
+          typeLabel: 'Trimestre',
+          placeholder: 'Trimestre 1',
+          title: '',
+        });
+
+        const classModal = ref({
+          open: false,
+          editingId: null,
+          name: '',
+          filiere: 'Scientifique',
+        });
+
+        const deleteModal = ref({
+          open: false,
+          title: '',
+          message: '',
+          onConfirm: null,
+        });
+
+        const pedagogicalPhases = [
+          'Mise en place de la séquence',
+          'Évaluation diagnostique',
+          'Compréhension et production orale',
+          "Compréhension de l'écrit",
+          'Point de langue',
+          "Production de l'écrit",
+          'Co-évaluation',
+        ];
+
+        // --- Helper: Toast ---
+        let toastTimer = null;
+        function showToast(msg) {
+          toast.value = { visible: true, message: msg };
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => {
+            toast.value.visible = false;
+          }, 2600);
+        }
+
+        // --- Helper: ID generator ---
+        function genId(prefix = 'id') {
+          return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+        }
+
+        // --- Firestore Path Helper (Strict Rule 1) ---
+        function userCollection(colName) {
+          return collection(db, 'artifacts', appId, 'users', currentUser.value.uid, colName);
+        }
+        function userDoc(colName, docId) {
+          return doc(db, 'artifacts', appId, 'users', currentUser.value.uid, colName, docId);
+        }
+
+        // --- Computed: Hierarchy & Navigation ---
+        const activeClass = computed(() => classes.value.find(c => c.id === activeClassId.value) || null);
+        const currentFolder = computed(() => nodes.value.find(n => n.id === currentFolderId.value) || null);
+        const selectedSeance = computed(() => nodes.value.find(n => n.id === selectedSeanceId.value) || null);
+
+        const breadcrumbs = computed(() => {
+          const trail = [];
+          let ptr = currentFolder.value;
+          while (ptr) {
+            trail.unshift(ptr);
+            ptr = nodes.value.find(n => n.id === ptr.parentId) || null;
+          }
+          return trail;
+        });
+
+        const currentLevelDepth = computed(() => breadcrumbs.value.length);
+
+        const nextLevelType = computed(() => {
+          const map = ['trimestre', 'projet', 'sequence', 'seance'];
+          return map[Math.min(currentLevelDepth.value, 3)];
+        });
+
+        const nextLevelLabel = computed(() => {
+          const map = { trimestre: 'Trimestre', projet: 'Projet', sequence: 'Séquence', seance: 'Séance' };
+          return map[nextLevelType.value];
+        });
+
+        const currentLevelPluralLabel = computed(() => {
+          const map = { trimestre: 'Trimestres', projet: 'Projets', sequence: 'Séquences', seance: 'Séances' };
+          return map[nextLevelType.value];
+        });
+
+        const currentChildren = computed(() => {
+          return nodes.value
+            .filter(n => (n.parentId || null) === (currentFolderId.value || null))
+            .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        });
+
+        const totalSeanceCount = computed(() => nodes.value.filter(n => n.type === 'seance').length);
+
+        const currentSeanceProgress = computed(() => {
+          if (!activeClassId.value || !selectedSeanceId.value) {
+            return { status: 'todo', note: '', updatedAt: null };
+          }
+          return getSeanceProgress(activeClassId.value, selectedSeanceId.value);
+        });
+
+        // Sync noteDraft when switching séance or active class
+        watch([selectedSeanceId, activeClassId], () => {
+          noteDraft.value = currentSeanceProgress.value.note || '';
+        });
+
+        // --- Progress Calculation Helpers ---
+        function getSeanceProgress(classId, seanceId) {
+          if (!classId || !seanceId) return { status: 'todo', note: '', updatedAt: null };
+          return progressMap.value[`${classId}_${seanceId}`] || { status: 'todo', note: '', updatedAt: null };
+        }
+
+        function getDescendantSeances(folderId) {
+          if (!folderId) return nodes.value.filter(n => n.type === 'seance');
+          const result = [];
+          const stack = [folderId];
+          while (stack.length > 0) {
+            const curr = stack.pop();
+            const children = nodes.value.filter(n => n.parentId === curr);
+            for (const child of children) {
+              if (child.type === 'seance') result.push(child);
+              else stack.push(child.id);
+            }
+          }
+          return result;
+        }
+
+        function getDescendantSeanceCount(folderId) {
+          return getDescendantSeances(folderId).length;
+        }
+
+        function getFolderProgress(folderId) {
+          if (!activeClassId.value) return 0;
+          const seances = getDescendantSeances(folderId);
+          if (seances.length === 0) return 0;
+          const done = seances.filter(s => getSeanceProgress(activeClassId.value, s.id).status === 'done').length;
+          return Math.round((done / seances.length) * 100);
+        }
+
+        function getClassCompletedCount(classId) {
+          const seances = nodes.value.filter(n => n.type === 'seance');
+          return seances.filter(s => getSeanceProgress(classId, s.id).status === 'done').length;
+        }
+
+        function getClassOverallProgress(classId) {
+          const seances = nodes.value.filter(n => n.type === 'seance');
+          if (seances.length === 0) return 0;
+          const done = seances.filter(s => getSeanceProgress(classId, s.id).status === 'done').length;
+          return Math.round((done / seances.length) * 100);
+        }
+
+        function getLatestStoppingPoint(classId) {
+          const entries = Object.values(progressMap.value)
+            .filter(p => p.classId === classId && (p.note || p.status !== 'todo') && p.updatedAt)
+            .sort((a, b) => b.updatedAt - a.updatedAt);
+
+          if (entries.length === 0) return null;
+          const latest = entries[0];
+          const seance = nodes.value.find(n => n.id === latest.seanceId);
+          if (!seance) return null;
+          return {
+            seanceTitle: seance.title,
+            status: latest.status,
+            note: latest.note,
+            updatedAt: latest.updatedAt,
+          };
+        }
+
+        // --- Navigation Actions ---
+        function openNode(item) {
+          if (item.type === 'seance') {
+            selectedSeanceId.value = item.id;
+          } else {
+            currentFolderId.value = item.id;
+          }
+        }
+
+        function goBack() {
+          if (!currentFolder.value) return;
+          currentFolderId.value = currentFolder.value.parentId || null;
+        }
+
+        function selectClassAndGoToProgramme(classId) {
+          activeClassId.value = classId;
+          activeTab.value = 'programme';
+          selectedSeanceId.value = null;
+        }
+
+        // --- CRUD: Nodes (Trimestres / Projets / Séquences / Séances) ---
+        function openCreateNodeModal() {
+          const placeholders = {
+            trimestre: 'Trimestre 1',
+            projet: "Projet 1 : Campagne d'information",
+            sequence: 'Séquence 1 : Le texte explicatif',
+            seance: 'Mise en place de la séquence',
+          };
+          nodeModal.value = {
+            open: true,
+            editingId: null,
+            type: nextLevelType.value,
+            typeLabel: nextLevelLabel.value,
+            placeholder: placeholders[nextLevelType.value],
+            title: '',
+          };
+        }
+
+        function openEditNodeModal(node) {
+          const labels = { trimestre: 'Trimestre', projet: 'Projet', sequence: 'Séquence', seance: 'Séance' };
+          nodeModal.value = {
+            open: true,
+            editingId: node.id,
+            type: node.type,
+            typeLabel: labels[node.type] || 'Élément',
+            placeholder: '',
+            title: node.title,
+          };
+        }
+
+        async function saveNode() {
+          const title = nodeModal.value.title.trim();
+          if (!title) return;
+
+          if (nodeModal.value.editingId) {
+            const existing = nodes.value.find(n => n.id === nodeModal.value.editingId);
+            if (!existing) return;
+            const updated = { ...existing, title };
+            await persistNode(updated);
+            showToast('Modifié avec succès');
+          } else {
+            const newNode = {
+              id: genId(nodeModal.value.type),
+              parentId: currentFolderId.value || null,
+              type: nodeModal.value.type,
+              title,
+              files: [],
+              createdAt: Date.now(),
+            };
+            await persistNode(newNode);
+            showToast(`${nodeModal.value.typeLabel} ajouté(e)`);
+          }
+          nodeModal.value.open = false;
+        }
+
+        async function persistNode(nodeObj) {
+          if (useFirebase && currentUser.value) {
+            try {
+              await setDoc(userDoc('nodes', nodeObj.id), nodeObj);
+            } catch (e) {
+              console.error('Error saving node:', e);
+              showToast('Erreur de synchronisation');
+            }
+          } else {
+            const idx = nodes.value.findIndex(n => n.id === nodeObj.id);
+            if (idx >= 0) nodes.value[idx] = nodeObj;
+            else nodes.value.push(nodeObj);
+          }
+        }
+
+        function confirmDeleteNode(node) {
+          deleteModal.value = {
+            open: true,
+            title: `Supprimer « ${node.title} » ?`,
+            message: node.type === 'seance'
+              ? 'Cette séance et ses fichiers partagés seront supprimés.'
+              : 'Ce dossier et tout son contenu seront définitivement supprimés.',
+            onConfirm: async () => {
+              // Gather node + all descendants
+              const toDelete = [node.id];
+              const stack = [node.id];
+              while (stack.length > 0) {
+                const curr = stack.pop();
+                const kids = nodes.value.filter(n => n.parentId === curr);
+                for (const k of kids) {
+                  toDelete.push(k.id);
+                  stack.push(k.id);
+                }
+              }
+
+              if (useFirebase && currentUser.value) {
+                for (const id of toDelete) {
+                  await deleteDoc(userDoc('nodes', id));
+                }
+              } else {
+                nodes.value = nodes.value.filter(n => !toDelete.includes(n.id));
+              }
+              if (toDelete.includes(selectedSeanceId.value)) selectedSeanceId.value = null;
+              if (toDelete.includes(currentFolderId.value)) currentFolderId.value = null;
+              showToast('Supprimé');
+            },
+          };
+        }
+
+        // --- CRUD: Classes ---
+        function openClassModal(cls = null) {
+          if (cls) {
+            classModal.value = { open: true, editingId: cls.id, name: cls.name, filiere: cls.filiere };
+          } else {
+            classModal.value = { open: true, editingId: null, name: '', filiere: 'Scientifique' };
+          }
+        }
+
+        async function saveClass() {
+          const name = classModal.value.name.trim();
+          const filiere = classModal.value.filiere.trim() || 'Général';
+          if (!name) return;
+
+          if (classModal.value.editingId) {
+            const existing = classes.value.find(c => c.id === classModal.value.editingId);
+            if (!existing) return;
+            await persistClass({ ...existing, name, filiere });
+            showToast('Classe mise à jour');
+          } else {
+            const newCls = { id: genId('cls'), name, filiere, createdAt: Date.now() };
+            await persistClass(newCls);
+            if (!activeClassId.value) activeClassId.value = newCls.id;
+            showToast('Classe ajoutée');
+          }
+          classModal.value.open = false;
+        }
+
+        async function persistClass(clsObj) {
+          if (useFirebase && currentUser.value) {
+            try {
+              await setDoc(userDoc('classes', clsObj.id), clsObj);
+            } catch (e) {
+              console.error('Error saving class:', e);
+            }
+          } else {
+            const idx = classes.value.findIndex(c => c.id === clsObj.id);
+            if (idx >= 0) classes.value[idx] = clsObj;
+            else classes.value.push(clsObj);
+          }
+        }
+
+        function confirmDeleteClass(cls) {
+          deleteModal.value = {
+            open: true,
+            title: `Supprimer ${cls.name} ?`,
+            message: 'La progression associée à cette classe sera supprimée. Le programme partagé reste intact.',
+            onConfirm: async () => {
+              if (useFirebase && currentUser.value) {
+                await deleteDoc(userDoc('classes', cls.id));
+              } else {
+                classes.value = classes.value.filter(c => c.id !== cls.id);
+              }
+              if (activeClassId.value === cls.id) {
+                activeClassId.value = classes.value[0]?.id || null;
+              }
+              showToast('Classe supprimée');
+            },
+          };
+        }
+
+        async function executeDelete() {
+          if (deleteModal.value.onConfirm) {
+            await deleteModal.value.onConfirm();
+          }
+          deleteModal.value.open = false;
+        }
+
+        // --- Progress Updates (Independent per class) ---
+        async function persistProgress(classId, seanceId, updates) {
+          if (!classId || !seanceId) return;
+          const key = `${classId}_${seanceId}`;
+          const prev = progressMap.value[key] || { id: key, classId, seanceId, status: 'todo', note: '' };
+          const next = { ...prev, ...updates, updatedAt: Date.now() };
+
+          if (useFirebase && currentUser.value) {
+            try {
+              await setDoc(userDoc('progress', key), next);
+            } catch (e) {
+              console.error('Error saving progress:', e);
+              showToast('Erreur de sauvegarde');
+            }
+          } else {
+            progressMap.value = { ...progressMap.value, [key]: next };
+          }
+        }
+
+        async function updateSeanceStatus(status) {
+          if (!activeClassId.value || !selectedSeanceId.value) return;
+          await persistProgress(activeClassId.value, selectedSeanceId.value, { status });
+          showToast(`Statut : ${getStatusLabel(status)}`);
+        }
+
+        async function cycleSeanceStatus(seanceId) {
+          if (!activeClassId.value) {
+            showToast('Sélectionnez une classe');
+            return;
+          }
+          const curr = getSeanceProgress(activeClassId.value, seanceId).status;
+          const next = curr === 'todo' ? 'in_progress' : curr === 'in_progress' ? 'done' : 'todo';
+          await persistProgress(activeClassId.value, seanceId, { status: next });
+        }
+
+        async function saveSeanceNote() {
+          if (!activeClassId.value || !selectedSeanceId.value) return;
+          await persistProgress(activeClassId.value, selectedSeanceId.value, { note: noteDraft.value.trim() });
+          showToast("Point d'arrêt enregistré");
+        }
+
+        // --- Shared Pedagogical Files (Zero Duplication) ---
+        function handleFileUpload(event) {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file || !selectedSeance.value) return;
+
+          const ext = file.name.split('.').pop().toLowerCase();
+          const allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx'];
+          if (!allowed.includes(ext)) {
+            showToast('Format non supporté (PDF, Word, Excel uniquement)');
+            return;
+          }
+
+          const fileId = genId('file');
+          const objectUrl = URL.createObjectURL(file);
+          sessionFileUrls.value[fileId] = objectUrl;
+
+          // Store base64 in Firestore if <= 450KB to stay safely under 1MB document limit
+          if (file.size <= 450 * 1024) {
+            const reader = new FileReader();
+            reader.onload = async () => {
+              const newFile = {
+                id: fileId,
+                name: file.name,
+                ext,
+                size: file.size,
+                dataUrl: reader.result,
+                addedAt: Date.now(),
+              };
+              const updatedSeance = {
+                ...selectedSeance.value,
+                files: [...(selectedSeance.value.files || []), newFile],
+              };
+              await persistNode(updatedSeance);
+              showToast('Fichier partagé ajouté');
+            };
+            reader.readAsDataURL(file);
+          } else {
+            // Large file: save metadata to Firestore, keep downloadable in current session
+            const newFile = {
+              id: fileId,
+              name: file.name,
+              ext,
+              size: file.size,
+              dataUrl: null,
+              addedAt: Date.now(),
+            };
+            const updatedSeance = {
+              ...selectedSeance.value,
+              files: [...(selectedSeance.value.files || []), newFile],
+            };
+            persistNode(updatedSeance);
+            showToast('Fichier ajouté (session locale > 450 Ko)');
+          }
+        }
+
+        function downloadFile(file) {
+          const href = file.dataUrl || sessionFileUrls.value[file.id];
+          if (!href) {
+            showToast('Fichier volumineux : veuillez le ré-importer');
+            return;
+          }
+          const a = document.createElement('a');
+          a.href = href;
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+        }
+
+        async function removeFile(fileId) {
+          if (!selectedSeance.value) return;
+          const updatedFiles = (selectedSeance.value.files || []).filter(f => f.id !== fileId);
+          await persistNode({ ...selectedSeance.value, files: updatedFiles });
+          showToast('Fichier retiré');
+        }
+
+        // --- UI Formatting Helpers ---
+        function formatDate(ts) {
+          if (!ts) return '';
+          return new Date(ts).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+        }
+
+        function formatFileSize(bytes) {
+          if (!bytes) return '0 Ko';
+          if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} Ko`;
+          return `${(bytes / (1024 * 1024)).toFixed(1)} Mo`;
+        }
+
+        function getFolderIconBg(type) {
+          if (type === 'trimestre') return 'bg-indigo-50 text-indigo-600';
+          if (type === 'projet') return 'bg-sky-50 text-sky-600';
+          return 'bg-violet-50 text-violet-600';
+        }
+
+        function getFileBadgeClass(ext) {
+          if (ext === 'pdf') return 'bg-rose-100 text-rose-700';
+          if (ext === 'doc' || ext === 'docx') return 'bg-blue-100 text-blue-700';
+          if (ext === 'xls' || ext === 'xlsx') return 'bg-emerald-100 text-emerald-700';
+          return 'bg-slate-100 text-slate-600';
+        }
+
+        function getFiliereBadgeClass(filiere) {
+          const f = (filiere || '').toLowerCase();
+          if (f.includes('scien')) return 'bg-sky-50 text-sky-700 border border-sky-200/70';
+          if (f.includes('lettr') || f.includes('lang')) return 'bg-violet-50 text-violet-700 border border-violet-200/70';
+          return 'bg-slate-100 text-slate-700 border border-slate-200/70';
+        }
+
+        function getStatusLabel(status) {
+          if (status === 'done') return 'Terminé';
+          if (status === 'in_progress') return 'En cours';
+          return 'À faire';
+        }
+
+        function getStatusBadgeClass(status) {
+          if (status === 'done') return 'bg-emerald-50 text-emerald-700';
+          if (status === 'in_progress') return 'bg-amber-50 text-amber-700';
+          return 'bg-slate-100 text-slate-600';
+        }
+
+        function getStatusCircleClass(status) {
+          if (status === 'done') return 'bg-emerald-500 border-emerald-500';
+          if (status === 'in_progress') return 'bg-amber-50 border-amber-500';
+          return 'bg-white border-slate-300 hover:border-indigo-400';
+        }
+
+        // --- Starter Data Seeding (First Launch Only) ---
+        async function seedInitialData() {
+          if (seededStarterData) return;
+          seededStarterData = true;
+
+          const now = Date.now();
+          const starterClasses = [
+            { id: 'cls_1as_sc1', name: '1ère AS Scientifique 1', filiere: 'Scientifique', createdAt: now },
+            { id: 'cls_1as_let1', name: '1ère AS Lettres 1', filiere: 'Lettres', createdAt: now + 1 },
+          ];
+
+          const starterNodes = [
+            { id: 'trim_1', parentId: null, type: 'trimestre', title: 'Trimestre 1', files: [], createdAt: now },
+            { id: 'proj_1', parentId: 'trim_1', type: 'projet', title: "Projet 1 : Réaliser une campagne d'information", files: [], createdAt: now + 1 },
+            { id: 'seq_1', parentId: 'proj_1', type: 'sequence', title: 'Séquence 1 : Produire un texte de vulgarisation', files: [], createdAt: now + 2 },
+            { id: 'sea_1', parentId: 'seq_1', type: 'seance', title: 'Mise en place de la séquence', files: [], createdAt: now + 3 },
+            { id: 'sea_2', parentId: 'seq_1', type: 'seance', title: 'Évaluation diagnostique', files: [], createdAt: now + 4 },
+            { id: 'sea_3', parentId: 'seq_1', type: 'seance', title: 'Compréhension et production orale', files: [], createdAt: now + 5 },
+            { id: 'sea_4', parentId: 'seq_1', type: 'seance', title: "Compréhension de l'écrit", files: [], createdAt: now + 6 },
+            { id: 'sea_5', parentId: 'seq_1', type: 'seance', title: 'Point de langue', files: [], createdAt: now + 7 },
+          ];
+
+          for (const c of starterClasses) await persistClass(c);
+          for (const n of starterNodes) await persistNode(n);
+          activeClassId.value = starterClasses[0].id;
+        }
+
+        // --- Initialize Firebase & Listeners ---
+        onMounted(async () => {
+          try {
+            if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+              const firebaseConfig = JSON.parse(__firebase_config);
+              const app = initializeApp(firebaseConfig);
+              db = getFirestore(app);
+              auth = getAuth(app);
+
+              // RULE 3: Authenticate FIRST before any Firestore queries
+              if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                currentUser.value = cred.user;
+              } else {
+                const cred = await signInAnonymously(auth);
+                currentUser.value = cred.user;
+              }
+
+              useFirebase = true;
+              let classesLoaded = false;
+              let nodesLoaded = false;
+
+              const checkSeed = async () => {
+                if (classesLoaded && nodesLoaded) {
+                  isLoading.value = false;
+                  syncStatus.value = 'synced';
+                  if (classes.value.length === 0 && nodes.value.length === 0) {
+                    await seedInitialData();
+                  } else if (!activeClassId.value && classes.value.length > 0) {
+                    activeClassId.value = classes.value[0].id;
+                  }
+                }
+              };
+
+              // Simple collection listeners (RULE 2: no compound queries)
+              onSnapshot(
+                userCollection('classes'),
+                (snap) => {
+                  classes.value = snap.docs.map(d => d.data()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                  if (!activeClassId.value && classes.value.length > 0) {
+                    activeClassId.value = classes.value[0].id;
+                  }
+                  classesLoaded = true;
+                  checkSeed();
+                },
+                (err) => {
+                  console.error('Classes snapshot error:', err);
+                  syncStatus.value = 'local';
+                  isLoading.value = false;
+                }
+              );
+
+              onSnapshot(
+                userCollection('nodes'),
+                (snap) => {
+                  nodes.value = snap.docs.map(d => d.data());
+                  nodesLoaded = true;
+                  checkSeed();
+                },
+                (err) => {
+                  console.error('Nodes snapshot error:', err);
+                }
+              );
+
+              onSnapshot(
+                userCollection('progress'),
+                (snap) => {
+                  const map = {};
+                  snap.docs.forEach(d => {
+                    map[d.id] = d.data();
+                  });
+                  progressMap.value = map;
+                  if (selectedSeanceId.value && activeClassId.value) {
+                    noteDraft.value = map[`${activeClassId.value}_${selectedSeanceId.value}`]?.note || '';
+                  }
+                },
+                (err) => {
+                  console.error('Progress snapshot error:', err);
+                }
+              );
+            } else {
+              // Fallback if running outside Firebase environment
+              syncStatus.value = 'local';
+              await seedInitialData();
+              isLoading.value = false;
+            }
+          } catch (err) {
+            console.error('Init error:', err);
+            syncStatus.value = 'local';
+            await seedInitialData();
+            isLoading.value = false;
+          }
+        });
+
+        return {
+          activeTab,
+          activeClassId,
+          activeClass,
+          currentFolderId,
+          currentFolder,
+          selectedSeanceId,
+          selectedSeance,
+          isLoading,
+          syncStatus,
+          classes,
+          nodes,
+          breadcrumbs,
+          nextLevelLabel,
+          currentLevelPluralLabel,
+          currentChildren,
+          totalSeanceCount,
+          currentSeanceProgress,
+          noteDraft,
+          toast,
+          nodeModal,
+          classModal,
+          deleteModal,
+          pedagogicalPhases,
+          sessionFileUrls,
+          getSeanceProgress,
+          getDescendantSeanceCount,
+          getFolderProgress,
+          getClassCompletedCount,
+          getClassOverallProgress,
+          getLatestStoppingPoint,
+          openNode,
+          goBack,
+          selectClassAndGoToProgramme,
+          openCreateNodeModal,
+          openEditNodeModal,
+          saveNode,
+          confirmDeleteNode,
+          openClassModal,
+          saveClass,
+          confirmDeleteClass,
+          executeDelete,
+          updateSeanceStatus,
+          cycleSeanceStatus,
+          saveSeanceNote,
+          handleFileUpload,
+          downloadFile,
+          removeFile,
+          formatDate,
+          formatFileSize,
+          getFolderIconBg,
+          getFileBadgeClass,
+          getFiliereBadgeClass,
+          getStatusLabel,
+          getStatusBadgeClass,
+          getStatusCircleClass,
+        };
+      },
+    }).mount('#app');
+  </script>
+</body>
+</html>
