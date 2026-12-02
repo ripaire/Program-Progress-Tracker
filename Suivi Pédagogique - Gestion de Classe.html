@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="NOX Tracker" />
   <title>NOX Tracker</title>
-  <link id="app-favicon" rel="icon" type="image/jpeg" href="./nox-tracker-logo.jpg" />
-  <link id="app-apple-icon" rel="apple-touch-icon" href="./icon-192.png" />
+  <link id="app-favicon" rel="icon" type="image/png" href="./icon-192.png" />
+  <link id="app-apple-icon" rel="apple-touch-icon" href="./icon-512.png" />
   <link id="app-manifest" rel="manifest" href="./manifest.webmanifest" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -4334,7 +4334,7 @@
           const raw = String(appSettings.value.logoUrl || '').trim();
           return raw && PPTCore.isSafeDocumentUrl(raw) ? raw : DEFAULT_APP_LOGO;
         });
-        function renderLogoPng(srcUrl, size) {
+        function renderLogoPng(srcUrl, size, maskableScale = 1) {
           return new Promise((resolve) => {
             if (!srcUrl || typeof document === 'undefined') return resolve(null);
             const img = new Image();
@@ -4345,10 +4345,27 @@
                 canvas.width = size;
                 canvas.height = size;
                 const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
                 const minSide = Math.min(img.width, img.height);
                 const sx = Math.max(0, (img.width - minSide) / 2);
                 const sy = Math.max(0, (img.height - minSide) / 2);
-                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                if (maskableScale < 1) {
+                  // Sample top-left corner pixel so adaptive padding matches the artwork seamlessly
+                  const sample = document.createElement('canvas');
+                  sample.width = 1;
+                  sample.height = 1;
+                  const sctx = sample.getContext('2d');
+                  sctx.drawImage(img, 0, 0, 1, 1, 0, 0, 1, 1);
+                  const px = sctx.getImageData(0, 0, 1, 1).data;
+                  ctx.fillStyle = px[3] > 200 ? `rgb(${px[0]}, ${px[1]}, ${px[2]})` : '#020205';
+                  ctx.fillRect(0, 0, size, size);
+                  const inner = Math.round(size * maskableScale);
+                  const offset = Math.round((size - inner) / 2);
+                  ctx.drawImage(img, sx, sy, minSide, minSide, offset, offset, inner, inner);
+                } else {
+                  ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                }
                 resolve(canvas.toDataURL('image/png'));
               } catch {
                 resolve(null);
@@ -4365,6 +4382,7 @@
           const seq = ++manifestSyncSeq;
           const customLogo = String(appSettings.value.logoUrl || '').trim();
           const hasCustomLogo = Boolean(customLogo && PPTCore.isSafeDocumentUrl(customLogo));
+          const customAppName = String(appSettings.value.appName || '').trim();
           const logoSrc = hasCustomLogo ? customLogo : DEFAULT_APP_LOGO;
           const appName = appDisplayName.value || 'NOX Tracker';
           const shortName = appName.slice(0, 30);
@@ -4377,21 +4395,53 @@
           const baseUrl = new URL('./', window.location.href).href;
           let icon192 = new URL('./icon-192.png', window.location.href).href;
           let icon512 = new URL('./icon-512.png', window.location.href).href;
+          let mask192 = new URL('./icon-maskable-192.png', window.location.href).href;
+          let mask512 = new URL('./icon-maskable-512.png', window.location.href).href;
+
+          if (!hasCustomLogo && !customAppName) {
+            const appleIcon = document.getElementById('app-apple-icon');
+            if (appleIcon) appleIcon.href = icon512;
+            if ('caches' in window) {
+              try {
+                const cache = await caches.open('nox-tracker-manifest-v1');
+                await cache.delete('./dynamic-manifest.json');
+              } catch {}
+            }
+            if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+              try {
+                navigator.serviceWorker.controller.postMessage({ type: 'CLEAR_MANIFEST' });
+              } catch {}
+            }
+            const manifestEl = document.getElementById('app-manifest');
+            if (manifestEl) {
+              manifestEl.setAttribute('href', './manifest.webmanifest');
+            }
+            return;
+          }
 
           if (hasCustomLogo) {
-            const [p192, p512] = await Promise.all([renderLogoPng(customLogo, 192), renderLogoPng(customLogo, 512)]);
+            const [p192, p512, m192, m512] = await Promise.all([
+              renderLogoPng(customLogo, 192, 1),
+              renderLogoPng(customLogo, 512, 1),
+              renderLogoPng(customLogo, 192, 0.84),
+              renderLogoPng(customLogo, 512, 0.84),
+            ]);
             if (seq !== manifestSyncSeq) return;
             if (p192 && p512) {
               icon192 = p192;
               icon512 = p512;
+              mask192 = m192 || p192;
+              mask512 = m512 || p512;
             } else {
               icon192 = customLogo;
               icon512 = customLogo;
+              mask192 = customLogo;
+              mask512 = customLogo;
             }
           }
 
           const appleIcon = document.getElementById('app-apple-icon');
-          if (appleIcon) appleIcon.href = icon192;
+          if (appleIcon) appleIcon.href = icon512;
 
           const manifestObj = {
             id: new URL('./', window.location.href).pathname,
@@ -4401,11 +4451,13 @@
             start_url: baseUrl,
             scope: baseUrl,
             display: 'standalone',
-            background_color: '#0f172a',
+            background_color: '#020205',
             theme_color: '#4f46e5',
             icons: [
-              { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-              { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+              { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any' },
+              { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any' },
+              { src: mask192, sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+              { src: mask512, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
             ],
           };
           const manifestJson = JSON.stringify(manifestObj);
@@ -4852,24 +4904,40 @@
           reader.onload = () => {
             const img = new Image();
             img.onload = () => {
-              const size = 192;
-              const canvas = document.createElement('canvas');
-              canvas.width = size;
-              canvas.height = size;
-              const ctx = canvas.getContext('2d');
               const minSide = Math.min(img.width, img.height);
               const sx = Math.max(0, (img.width - minSide) / 2);
               const sy = Math.max(0, (img.height - minSide) / 2);
-              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
-              let dataUrl = canvas.toDataURL('image/webp', 0.85);
-              if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 90000) {
-                dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+              const candidates = [512, 384, 256, 192];
+              const encodings = [
+                ['image/webp', 0.92],
+                ['image/webp', 0.84],
+                ['image/webp', 0.76],
+                ['image/jpeg', 0.9],
+                ['image/jpeg', 0.82],
+              ];
+              let bestUrl = '';
+              for (const size of candidates) {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                for (const [mime, quality] of encodings) {
+                  const attempt = canvas.toDataURL(mime, quality);
+                  if (attempt.startsWith(`data:${mime}`) && attempt.length <= 115000) {
+                    bestUrl = attempt;
+                    break;
+                  }
+                }
+                if (bestUrl) break;
               }
-              if (dataUrl.length > 115000) {
+              if (!bestUrl) {
                 showToast(t('saveErrorToast'));
                 return;
               }
-              adminSettingsDraft.value.logoUrl = dataUrl;
+              adminSettingsDraft.value.logoUrl = bestUrl;
             };
             img.src = String(reader.result || '');
           };

@@ -1,10 +1,12 @@
-const CACHE_NAME = 'nox-tracker-shell-v2';
+const CACHE_NAME = 'nox-tracker-shell-v3';
 const MANIFEST_CACHE = 'nox-tracker-manifest-v1';
 const MANIFEST_KEY = './dynamic-manifest.json';
 const SHELL_ASSETS = [
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
+  './icon-maskable-192.png',
+  './icon-maskable-512.png',
   './nox-tracker-logo.jpg',
 ];
 
