@@ -240,8 +240,14 @@ test('Firestore payload builders match strict firestore.rules schemas', () => {
   const cls = core.buildClassDoc({ id: 'c1', name: '1ère AS', filiere: 'Scientifique', createdAt: 100 });
   assert.deepEqual(Object.keys(cls).sort(), ['createdAt', 'filiere', 'id', 'name']);
 
+  const linkedCls = core.buildClassDoc({ id: 'c2', name: '1ère AS 2', filiere: 'Scientifique', curriculumId: 'curr_1', createdAt: 105 });
+  assert.equal(linkedCls.curriculumId, 'curr_1');
+
   const node = core.buildNodeDoc({ id: 'n1', parentId: null, type: 'trimestre', title: 'T1', files: [], createdAt: 100 });
   assert.deepEqual(Object.keys(node).sort(), ['createdAt', 'files', 'id', 'parentId', 'title', 'type']);
+
+  const linkedNode = core.buildNodeDoc({ id: 'n2', parentId: 'n1', type: 'folder', title: 'Module', files: [], curriculumId: 'curr_1', createdAt: 110 });
+  assert.equal(linkedNode.curriculumId, 'curr_1');
 
   const prog = core.buildProgressDoc({ id: 'c1_n1', classId: 'c1', seanceId: 'n1', status: 'done', note: 'p.12', updatedAt: 200 });
   assert.deepEqual(Object.keys(prog).sort(), ['classId', 'id', 'note', 'seanceId', 'status', 'updatedAt']);

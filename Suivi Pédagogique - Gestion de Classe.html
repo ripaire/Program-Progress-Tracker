@@ -12,10 +12,11 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
   <!-- Vue 3 CDN -->
   <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
-  <!-- Client-side Document Viewers (DOCX, XLSX, PPTX) -->
+  <!-- Client-side Document Viewers (DOCX, XLSX, PPTX, PDF.js) -->
   <script defer src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script defer src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -452,15 +453,18 @@
               v-if="isAdmin || !appSettings.sharedStorageEnabled || clientHasR2Access"
               type="button"
               @click="openCfModal()"
-              :title="navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle')"
-              class="relative w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95"
-              :class="navShowsCloudflare ? 'bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/50 border border-orange-200/80 dark:border-orange-800/70' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'"
+              :title="isDualUploadMode ? t('dualStorageTooltip') : navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle')"
+              class="relative h-9 rounded-xl flex items-center justify-center transition active:scale-95"
+              :class="[
+                isDualUploadMode ? 'px-2 gap-1' : 'w-9',
+                navShowsCloudflare ? 'bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/50 border border-orange-200/80 dark:border-orange-800/70' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'
+              ]"
             >
-              <svg v-if="navShowsCloudflare" class="w-6 h-6" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <svg v-if="isDualUploadMode || navShowsCloudflare" :class="isDualUploadMode ? 'w-4 h-4' : 'w-6 h-6'" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M22.012 22.222c.197-.675.122-1.294-.206-1.754-.3-.422-.807-.666-1.416-.694l-11.545-.15c-.075 0-.14-.038-.178-.094s-.047-.13-.028-.206c.038-.113.15-.197.272-.206l11.648-.15c1.38-.066 2.88-1.182 3.404-2.55l.666-1.735a.38.38 0 0 0 .02-.225c-.75-3.395-3.78-5.927-7.4-5.927-3.34 0-6.17 2.157-7.184 5.15-.657-.488-1.5-.75-2.392-.666-1.604.16-2.9 1.444-3.048 3.048a3.58 3.58 0 0 0 .084 1.191A4.84 4.84 0 0 0 0 22.1c0 .234.02.47.047.703.02.113.113.197.225.197H21.58a.29.29 0 0 0 .272-.206l.16-.572z" fill="#f38020"/>
                 <path d="M25.688 14.803l-.32.01c-.075 0-.14.056-.17.13l-.45 1.566c-.197.675-.122 1.294.206 1.754.3.422.807.666 1.416.694l2.457.15c.075 0 .14.038.178.094s.047.14.028.206c-.038.113-.15.197-.272.206l-2.56.15c-1.388.066-2.88 1.182-3.404 2.55l-.188.478c-.038.094.028.188.13.188h8.797a.23.23 0 0 0 .225-.169A6.41 6.41 0 0 0 32 21.106a6.32 6.32 0 0 0-6.312-6.302" fill="#faae40"/>
               </svg>
-              <svg v-else class="w-5 h-5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <svg v-if="isDualUploadMode || !navShowsCloudflare" :class="isDualUploadMode ? 'w-4 h-4' : 'w-5 h-5'" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
                 <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
                 <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
@@ -470,7 +474,7 @@
               </svg>
               <span
                 class="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900"
-                :class="isAdmin ? (appSettings.sharedStorageEnabled ? 'bg-emerald-500' : 'bg-amber-500') : ((navShowsCloudflare ? cfStatus.configured : gdriveState.connected) ? 'bg-emerald-500' : 'bg-amber-500')"
+                :class="isAdmin ? ((appSettings.sharedStorageEnabled || gdriveState.connected) ? 'bg-emerald-500' : 'bg-amber-500') : ((isDualUploadMode ? (r2ActiveForUser && gdriveState.connected) : (navShowsCloudflare ? (cfStatus.configured || appSettings.sharedStorageEnabled) : gdriveState.connected)) ? 'bg-emerald-500' : 'bg-amber-500')"
               ></span>
             </button>
 
@@ -550,6 +554,16 @@
           {{ t('createFirstClassBtn') }}
         </button>
       </section>
+
+      <div
+        v-if="activeTab === 'programme' && activeLinkedClasses.length > 0"
+        class="bg-indigo-50/70 dark:bg-indigo-950/30 border-b border-indigo-200/70 dark:border-indigo-900/60 px-4 py-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-indigo-700 dark:text-indigo-300"
+      >
+        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+        </svg>
+        <span class="truncate">{{ t('sharedResourcesBanner', { names: activeLinkedClasses.map(c => c.name).join(', ') }) }}</span>
+      </div>
 
       <!-- Main Scrollable Content -->
       <main class="flex-1 px-4 pt-4 pb-28">
@@ -717,7 +731,7 @@
                     <!-- Delete -->
                     <button
                       type="button"
-                      @click="removeFile(file)"
+                      @click="confirmRemoveFile(file)"
                       class="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-slate-800 transition"
                       :title="t('deleteAction')"
                     >
@@ -1154,7 +1168,7 @@
                     </button>
                     <button
                       type="button"
-                      @click="removeFile(file)"
+                      @click="confirmRemoveFile(file)"
                       class="p-2 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-slate-800 transition"
                       :title="t('deleteAction')"
                     >
@@ -1203,13 +1217,32 @@
                   <span v-if="cls.filiere" class="text-[10px] font-semibold px-2 py-0.5 rounded-full" :class="getFiliereBadgeClass(cls.filiere)">
                     {{ cls.filiere }}
                   </span>
+                  <span
+                    v-if="getLinkedClasses(cls).length > 0"
+                    class="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800"
+                  >
+                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                    </svg>
+                    <span>{{ getLinkedClasses(cls).map(c => c.name).join(', ') }}</span>
+                  </span>
                 </div>
                 <p class="text-[11px] text-slate-400 mt-0.5">
-                  {{ t('classesCompletedSummary', { done: getClassCompletedCount(cls.id), total: totalSeanceCount }) }}
+                  {{ t('classesCompletedSummary', { done: getClassCompletedCount(cls.id), total: getClassSeances(cls.id).length }) }}
                 </p>
               </div>
 
               <div class="flex items-center gap-1">
+                <button
+                  type="button"
+                  @click="openClassModal(cls)"
+                  class="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                  :title="t('linkClassesBtnTooltip')"
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                  </svg>
+                </button>
                 <button
                   type="button"
                   @click="openClassModal(cls)"
@@ -1285,7 +1318,7 @@
         type="file"
         multiple
         class="hidden"
-        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp4,.webm,.mov,.m4v,.avi,.mkv,video/*"
+        accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ods,.ppt,.pptx,.txt,.png,.jpg,.jpeg,.webp,.gif,.mp4,.webm,.mov,.m4v,.avi,.mkv,video/*,image/*"
         @change="handleFileUpload"
       />
 
@@ -1517,25 +1550,104 @@
           <div>
             <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">{{ t('classFiliereLabel') }}</label>
             <div class="flex flex-wrap gap-1.5 mb-2">
-              <button
-                v-for="f in filiereSuggestions"
-                :key="f"
-                type="button"
-                @click="classModal.filiere = f"
-                class="text-xs font-semibold px-3 py-1.5 rounded-xl border transition"
-                :class="classModal.filiere === f
+              <span
+                v-for="tag in userTags"
+                :key="tag.id"
+                class="inline-flex items-center rounded-xl border text-xs font-semibold transition overflow-hidden"
+                :class="classModal.filiere === tag.name
                   ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
               >
-                {{ f }}
+                <template v-if="editingTagId === tag.id">
+                  <input
+                    v-model="editingTagName"
+                    type="text"
+                    @keyup.enter="saveEditedTag(tag)"
+                    class="w-24 px-2 py-1 text-xs bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:outline-none"
+                  />
+                  <button type="button" @click="saveEditedTag(tag)" class="px-1.5 py-1 text-emerald-500 hover:text-emerald-400" :title="t('saveAction')">✓</button>
+                  <button type="button" @click="editingTagId = null" class="px-1.5 py-1 text-slate-400 hover:text-slate-200" :title="t('cancelAction')">×</button>
+                </template>
+                <template v-else>
+                  <button
+                    type="button"
+                    @click="classModal.filiere = classModal.filiere === tag.name ? '' : tag.name"
+                    class="px-2.5 py-1.5 text-start"
+                  >
+                    {{ tag.name }}
+                  </button>
+                  <button
+                    type="button"
+                    @click.stop="startEditTag(tag)"
+                    class="px-1 py-1.5 opacity-70 hover:opacity-100"
+                    :title="t('editAction')"
+                  >
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    @click.stop="confirmDeleteTag(tag)"
+                    class="pe-2 ps-0.5 py-1.5 opacity-70 hover:opacity-100 hover:text-rose-400"
+                    :title="t('deleteAction')"
+                  >
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                  </button>
+                </template>
+              </span>
+            </div>
+
+            <div class="flex items-center gap-1.5 mb-2">
+              <input
+                v-model="tagDraft"
+                type="text"
+                :placeholder="t('addTagPlaceholder')"
+                @keyup.enter="addUserTag()"
+                class="flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+              <button
+                type="button"
+                @click="addUserTag()"
+                :disabled="!tagDraft.trim()"
+                class="px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 text-xs font-bold disabled:opacity-40 transition shrink-0"
+              >
+                + {{ t('addTagBtn') }}
               </button>
             </div>
+
             <input
               v-model="classModal.filiere"
               type="text"
               :placeholder="t('otherFilierePlaceholder')"
               class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3.5 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
             />
+          </div>
+
+          <div v-if="classes.some(c => c.id !== classModal.editingId)" class="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">{{ t('linkClassesLabel') }}</label>
+              <p class="text-[11px] text-slate-400 dark:text-slate-500">{{ t('linkClassesHint') }}</p>
+            </div>
+            <div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+              <button
+                v-for="other in classes.filter(c => c.id !== classModal.editingId)"
+                :key="other.id"
+                type="button"
+                @click="toggleLinkedClassSelection(other.id)"
+                class="px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition flex items-center gap-1.5"
+                :class="classModal.linkedClassIds.includes(other.id)
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+              >
+                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+                </svg>
+                <span>{{ other.name }}</span>
+              </button>
+            </div>
           </div>
 
           <div class="flex items-center gap-2 pt-1">
@@ -1712,7 +1824,7 @@
         <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <svg v-if="navShowsCloudflare" class="w-7 h-7 shrink-0" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <svg v-if="cfModal.viewTab === 'r2' && (isAdmin || clientHasR2Access)" class="w-7 h-7 shrink-0" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                 <path d="M22.012 22.222c.197-.675.122-1.294-.206-1.754-.3-.422-.807-.666-1.416-.694l-11.545-.15c-.075 0-.14-.038-.178-.094s-.047-.13-.028-.206c.038-.113.15-.197.272-.206l11.648-.15c1.38-.066 2.88-1.182 3.404-2.55l.666-1.735a.38.38 0 0 0 .02-.225c-.75-3.395-3.78-5.927-7.4-5.927-3.34 0-6.17 2.157-7.184 5.15-.657-.488-1.5-.75-2.392-.666-1.604.16-2.9 1.444-3.048 3.048a3.58 3.58 0 0 0 .084 1.191A4.84 4.84 0 0 0 0 22.1c0 .234.02.47.047.703.02.113.113.197.225.197H21.58a.29.29 0 0 0 .272-.206l.16-.572z" fill="#f38020"/>
                 <path d="M25.688 14.803l-.32.01c-.075 0-.14.056-.17.13l-.45 1.566c-.197.675-.122 1.294.206 1.754.3.422.807.666 1.416.694l2.457.15c.075 0 .14.038.178.094s.047.14.028.206c-.038.113-.15.197-.272.206l-2.56.15c-1.388.066-2.88 1.182-3.404 2.55l-.188.478c-.038.094.028.188.13.188h8.797a.23.23 0 0 0 .225-.169A6.41 6.41 0 0 0 32 21.106a6.32 6.32 0 0 0-6.312-6.302" fill="#faae40"/>
               </svg>
@@ -1725,7 +1837,7 @@
                 <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
               </svg>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                {{ navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle') }}
+                {{ cfModal.viewTab === 'r2' && (isAdmin || clientHasR2Access) ? t('storageTooltip') : t('gdriveTitle') }}
               </h3>
             </div>
             <button type="button" @click="cfModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
@@ -1735,150 +1847,150 @@
             </button>
           </div>
 
-          <!-- ADMIN VIEW: Live 10 GB Cloudflare R2 Usage + Fixed Flexbox Share Toggle -->
-          <template v-if="isAdmin">
-            <div class="pt-1 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
-              <div class="flex items-center justify-between gap-2 pt-2">
-                <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfUsageTitle') }}</span>
+          <!-- UPLOAD STRATEGY (ONLY WHEN BOTH CLOUDFLARE R2 & GOOGLE DRIVE ARE ACTIVATED) -->
+          <div v-if="hasBothStoragesActivated" class="py-3 border-y border-slate-200 dark:border-slate-800 space-y-2.5">
+            <p class="text-xs font-bold text-slate-800 dark:text-slate-100">{{ t('uploadStrategyTitle') }}</p>
+            <div class="grid grid-cols-1 gap-2">
+              <button
+                type="button"
+                @click="setStorageStrategyMode('separate')"
+                class="w-full text-start p-2.5 rounded-xl border transition space-y-1"
+                :class="storageStrategy === 'separate'
+                  ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/40'
+                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-900 dark:text-slate-100">{{ t('strategySeparateTitle') }}</span>
+                  <span class="w-2.5 h-2.5 rounded-full" :class="storageStrategy === 'separate' ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'"></span>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ t('strategySeparateDesc') }}</p>
+              </button>
+
+              <div v-if="storageStrategy === 'separate'" class="flex items-center gap-2 ps-1">
+                <span class="text-[11px] font-semibold text-slate-600 dark:text-slate-300 shrink-0">{{ t('defaultServiceLabel') }}</span>
                 <button
                   type="button"
-                  @click="loadCfUsage()"
-                  :disabled="cfUsage.loading"
-                  class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
+                  @click="selectDefaultUploadService('r2_byo')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition"
+                  :class="clientStorageProvider !== 'gdrive'
+                    ? 'bg-orange-600 text-white border-orange-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
                 >
-                  {{ t('cfRefreshUsage') }}
+                  Cloudflare R2
+                </button>
+                <button
+                  type="button"
+                  @click="selectDefaultUploadService('gdrive')"
+                  class="flex-1 py-1.5 px-2.5 rounded-lg text-[11px] font-bold border transition"
+                  :class="clientStorageProvider === 'gdrive'
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'"
+                >
+                  Google Drive
                 </button>
               </div>
 
-              <div class="space-y-1.5">
-                <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  <span>{{ t('cfUsageSummary', { used: formatStorageBytes(cfUsage.usedBytes), percent: cfUsagePercent }) }}</span>
-                  <span class="tabular-nums text-orange-600 dark:text-orange-400 font-bold">{{ cfUsagePercent }}%</span>
+              <button
+                type="button"
+                @click="setStorageStrategyMode('both')"
+                class="w-full text-start p-2.5 rounded-xl border transition space-y-1"
+                :class="storageStrategy === 'both'
+                  ? 'border-emerald-500 bg-emerald-50/70 dark:bg-emerald-950/40'
+                  : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800/60'"
+              >
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-900 dark:text-slate-100">{{ t('strategyBothTitle') }}</span>
+                  <span class="w-2.5 h-2.5 rounded-full" :class="storageStrategy === 'both' ? 'bg-emerald-600' : 'bg-slate-300 dark:bg-slate-600'"></span>
                 </div>
-                <div class="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-300"
-                    :class="cfUsagePercent >= 90 ? 'bg-rose-500' : cfUsagePercent >= 70 ? 'bg-amber-500' : 'bg-orange-500'"
-                    :style="{ width: Math.max(cfUsage.usedBytes > 0 ? 2 : 0, cfUsagePercent) + '%' }"
-                  ></div>
-                </div>
-                <p class="text-[11px] text-slate-500 dark:text-slate-400">
-                  {{ t('cfFilesCount', { count: cfUsage.objectCount || 0 }) }} · {{ t('cfAllQuotaNote') }}
-                </p>
-                <p v-if="cfUsage.error" class="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{{ cfUsage.error }}</p>
-              </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400">{{ t('strategyBothDesc') }}</p>
+              </button>
             </div>
+          </div>
 
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
-              <div class="flex items-center justify-between gap-3">
-                <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfAdminShareTitle') }}</span>
-                <div class="flex items-center gap-2 shrink-0">
-                  <span
-                    class="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                    :class="appSettings.sharedStorageEnabled ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'"
-                  >
-                    {{ appSettings.sharedStorageEnabled ? t('enabledLabel') : t('disabledLabel') }}
-                  </span>
+          <!-- STORAGE PROVIDER TABS (Admin gets R2 + Google Drive; R2-enabled Clients get both; others only Drive) -->
+          <div v-if="isAdmin || clientHasR2Access" class="flex border-b border-slate-200 dark:border-slate-800 gap-4">
+            <button
+              type="button"
+              @click="switchStorageModalTab('r2')"
+              class="pb-2 text-xs font-bold border-b-2 transition"
+              :class="cfModal.viewTab === 'r2' ? 'border-orange-500 text-orange-600 dark:text-orange-400' : 'border-transparent text-slate-500 dark:text-slate-400'"
+            >
+              Cloudflare R2
+            </button>
+            <button
+              type="button"
+              @click="switchStorageModalTab('gdrive')"
+              class="pb-2 text-xs font-bold border-b-2 transition"
+              :class="cfModal.viewTab === 'gdrive' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400'"
+            >
+              Google Drive
+            </button>
+          </div>
+
+          <!-- CLOUDFLARE R2 TAB (ADMIN VIEW OR CLIENT BYO VIEW) -->
+          <template v-if="cfModal.viewTab === 'r2' && (isAdmin || clientHasR2Access)">
+            <template v-if="isAdmin">
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfUsageTitle') }}</span>
                   <button
                     type="button"
-                    @click="toggleSharedStorageLive()"
-                    :disabled="cfModal.saving"
-                    class="w-12 h-7 p-1 flex items-center rounded-full transition-colors shrink-0 disabled:opacity-50"
-                    :class="appSettings.sharedStorageEnabled ? 'bg-emerald-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'"
-                    role="switch"
-                    :aria-checked="appSettings.sharedStorageEnabled"
+                    @click="loadCfUsage()"
+                    :disabled="cfUsage.loading"
+                    class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline disabled:opacity-50"
                   >
-                    <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+                    {{ t('cfRefreshUsage') }}
                   </button>
                 </div>
-              </div>
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                {{ t('sharedStorageDesc') }}
-              </p>
-            </div>
-          </template>
 
-          <!-- CLIENT VIEW: Google Drive (default) OR Cloudflare R2 BYO (when Admin enabled) -->
-          <template v-else>
-            <div v-if="clientHasR2Access" class="flex border-b border-slate-200 dark:border-slate-800 gap-4">
-              <button
-                type="button"
-                @click="selectClientStorageProvider('gdrive')"
-                class="pb-2 text-xs font-bold border-b-2 transition"
-                :class="clientStorageProvider === 'gdrive' ? 'border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'border-transparent text-slate-500 dark:text-slate-400'"
-              >
-                Google Drive
-              </button>
-              <button
-                type="button"
-                @click="selectClientStorageProvider('r2_byo')"
-                class="pb-2 text-xs font-bold border-b-2 transition"
-                :class="clientStorageProvider === 'r2_byo' ? 'border-orange-500 text-orange-600 dark:text-orange-400' : 'border-transparent text-slate-500 dark:text-slate-400'"
-              >
-                Cloudflare R2
-              </button>
-            </div>
-
-            <!-- Client Google Drive Panel -->
-            <div v-if="!clientHasR2Access || clientStorageProvider === 'gdrive'" class="space-y-3">
-              <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-                {{ t('gdriveIntro') }}
-              </p>
-
-              <p
-                class="py-2 border-y border-slate-100 dark:border-slate-800 text-xs font-semibold"
-                :class="gdriveState.error ? 'text-rose-600 dark:text-rose-400' : gdriveState.connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
-              >
-                {{ gdriveState.error || (gdriveState.connected ? t('gdriveConnectedMsg') : t('gdriveNotConnectedMsg')) }}
-              </p>
-
-              <div v-if="gdriveState.connected && gdriveState.limitBytes > 0" class="space-y-1.5">
-                <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                  <span>{{ formatStorageBytes(gdriveState.usedBytes) }} / {{ formatStorageBytes(gdriveState.limitBytes) }}</span>
-                  <span class="tabular-nums text-indigo-600 dark:text-indigo-400 font-bold">{{ gdriveUsagePercent }}%</span>
-                </div>
-                <div class="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    class="h-full rounded-full transition-all duration-300 bg-indigo-600"
-                    :style="{ width: Math.max(gdriveState.usedBytes > 0 ? 2 : 0, gdriveUsagePercent) + '%' }"
-                  ></div>
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                    <span>{{ t('cfUsageSummary', { used: formatStorageBytes(cfUsage.usedBytes), percent: cfUsagePercent }) }}</span>
+                    <span class="tabular-nums text-orange-600 dark:text-orange-400 font-bold">{{ cfUsagePercent }}%</span>
+                  </div>
+                  <div class="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      :class="cfUsagePercent >= 90 ? 'bg-rose-500' : cfUsagePercent >= 70 ? 'bg-amber-500' : 'bg-orange-500'"
+                      :style="{ width: Math.max(cfUsage.usedBytes > 0 ? 2 : 0, cfUsagePercent) + '%' }"
+                    ></div>
+                  </div>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400">
+                    {{ t('cfFilesCount', { count: cfUsage.objectCount || 0 }) }} · {{ t('cfAllQuotaNote') }}
+                  </p>
+                  <p v-if="cfUsage.error" class="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{{ cfUsage.error }}</p>
                 </div>
               </div>
-              <div v-else-if="gdriveState.connected && !gdriveState.error" class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                <span>{{ t('gdriveUsageLabel') }}</span>
-                <span class="tabular-nums">{{ formatStorageBytes(gdriveState.usedBytes) }}</span>
+
+              <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfAdminShareTitle') }}</span>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span
+                      class="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                      :class="appSettings.sharedStorageEnabled ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300' : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'"
+                    >
+                      {{ appSettings.sharedStorageEnabled ? t('enabledLabel') : t('disabledLabel') }}
+                    </span>
+                    <button
+                      type="button"
+                      @click="toggleSharedStorageLive()"
+                      :disabled="cfModal.saving"
+                      class="w-12 h-7 p-1 flex items-center rounded-full transition-colors shrink-0 disabled:opacity-50"
+                      :class="appSettings.sharedStorageEnabled ? 'bg-emerald-600 justify-end' : 'bg-slate-300 dark:bg-slate-600 justify-start'"
+                      role="switch"
+                      :aria-checked="appSettings.sharedStorageEnabled"
+                    >
+                      <span class="w-5 h-5 rounded-full bg-white shadow"></span>
+                    </button>
+                  </div>
+                </div>
+                <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {{ t('sharedStorageDesc') }}
+                </p>
               </div>
+            </template>
 
-              <button
-                type="button"
-                @click="gdriveState.connected ? refreshGoogleDriveStatus() : connectGoogleDrive()"
-                :disabled="cfModal.saving || gdriveState.loading"
-                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center justify-center gap-2"
-              >
-                <span class="w-5 h-5 rounded-md bg-white flex items-center justify-center shrink-0">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
-                    <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
-                    <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
-                    <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
-                    <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
-                    <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
-                  </svg>
-                </span>
-                <span>{{ gdriveState.connected ? t('gdriveRefreshBtn') : t('gdriveConnectBtn') }}</span>
-              </button>
-
-              <button
-                v-if="gdriveState.connected"
-                type="button"
-                @click="disconnectGoogleDrive()"
-                class="w-full py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold transition"
-              >
-                {{ t('cfDisconnectBtn') }}
-              </button>
-            </div>
-
-            <!-- Client Cloudflare R2 BYO Panel -->
             <div v-else class="space-y-3">
               <div v-if="cfStatus.configured || cfUsage.configured" class="space-y-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <div class="flex items-center justify-between gap-2">
@@ -1985,7 +2097,7 @@
               <button
                 v-if="cfStatus.configured"
                 type="button"
-                @click="deleteCfConfig()"
+                @click="confirmDeleteCfConfig()"
                 :disabled="cfModal.saving"
                 class="w-full py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold transition"
               >
@@ -1993,6 +2105,65 @@
               </button>
             </div>
           </template>
+
+          <!-- GOOGLE DRIVE TAB (SHARED FOR BOTH ADMIN & CLIENTS) -->
+          <div v-else class="space-y-3">
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              {{ t('gdriveIntro') }}
+            </p>
+
+            <p
+              class="py-2 border-y border-slate-100 dark:border-slate-800 text-xs font-semibold"
+              :class="gdriveState.error ? 'text-rose-600 dark:text-rose-400' : gdriveState.connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
+            >
+              {{ gdriveState.error || (gdriveState.connected ? t('gdriveConnectedMsg') : t('gdriveNotConnectedMsg')) }}
+            </p>
+
+            <div v-if="gdriveState.connected && gdriveState.limitBytes > 0" class="space-y-1.5">
+              <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <span>{{ formatStorageBytes(gdriveState.usedBytes) }} / {{ formatStorageBytes(gdriveState.limitBytes) }}</span>
+                <span class="tabular-nums text-indigo-600 dark:text-indigo-400 font-bold">{{ gdriveUsagePercent }}%</span>
+              </div>
+              <div class="h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-300 bg-indigo-600"
+                  :style="{ width: Math.max(gdriveState.usedBytes > 0 ? 2 : 0, gdriveUsagePercent) + '%' }"
+                ></div>
+              </div>
+            </div>
+            <div v-else-if="gdriveState.connected && !gdriveState.error" class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <span>{{ t('gdriveUsageLabel') }}</span>
+              <span class="tabular-nums">{{ formatStorageBytes(gdriveState.usedBytes) }}</span>
+            </div>
+
+            <button
+              type="button"
+              @click="gdriveState.connected ? refreshGoogleDriveStatus() : connectGoogleDrive()"
+              :disabled="cfModal.saving || gdriveState.loading"
+              class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center justify-center gap-2"
+            >
+              <span class="w-5 h-5 rounded-md bg-white flex items-center justify-center shrink-0">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+                  <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+                  <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+                  <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+                  <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+                  <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+                </svg>
+              </span>
+              <span>{{ gdriveState.connected ? t('gdriveRefreshBtn') : t('gdriveConnectBtn') }}</span>
+            </button>
+
+            <button
+              v-if="gdriveState.connected"
+              type="button"
+              @click="confirmDisconnectGoogleDrive()"
+              class="w-full py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold transition"
+            >
+              {{ t('cfDisconnectBtn') }}
+            </button>
+          </div>
         </div>
       </div>
 
@@ -2036,23 +2207,56 @@
               </button>
             </div>
 
-            <iframe
-              v-else-if="viewerModal.type === 'pdf'"
-              :src="viewerModal.mediaUrl"
-              class="w-full h-[68vh] rounded-xl bg-white border border-slate-200 dark:border-slate-700"
-            ></iframe>
+            <div v-else-if="viewerModal.type === 'pdf'" class="space-y-3">
+              <div v-if="viewerModal.pdfPages.length > 0" class="space-y-3">
+                <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400 text-center">
+                  {{ viewerModal.pdfLoadedPages }} / {{ viewerModal.pdfTotalPages }}
+                </p>
+                <div v-for="pg in viewerModal.pdfPages" :key="pg.pageNum" class="space-y-1">
+                  <img
+                    :src="pg.src"
+                    :alt="'Page ' + pg.pageNum"
+                    class="w-full h-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white shadow-xs"
+                  />
+                  <p class="text-[10px] text-slate-400 text-center">#{{ pg.pageNum }}</p>
+                </div>
+                <button
+                  v-if="viewerModal.pdfLoadedPages < viewerModal.pdfTotalPages"
+                  type="button"
+                  @click="loadMorePdfPages()"
+                  :disabled="viewerModal.pdfLoadingMore"
+                  class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold transition"
+                >
+                  {{ viewerModal.pdfLoadingMore ? t('viewerLoading') : t('viewerLoadMorePages') }}
+                </button>
+              </div>
+              <iframe
+                v-else
+                :src="viewerModal.mediaUrl"
+                class="w-full h-[68vh] rounded-xl bg-white border border-slate-200 dark:border-slate-700"
+              ></iframe>
+            </div>
+
+            <div v-else-if="viewerModal.type === 'image'" class="flex items-center justify-center">
+              <img
+                :src="viewerModal.mediaUrl"
+                :alt="viewerModal.title"
+                class="max-w-full max-h-[68vh] rounded-xl object-contain border border-slate-200 dark:border-slate-800"
+              />
+            </div>
 
             <video
               v-else-if="viewerModal.type === 'video'"
               controls
-              autoplay
               playsinline
+              preload="metadata"
+              crossorigin="anonymous"
               :src="viewerModal.mediaUrl"
               class="w-full max-h-[68vh] rounded-xl bg-black"
             ></video>
 
             <div v-else-if="viewerModal.type === 'video_link'" class="space-y-2.5">
-              <div class="aspect-video w-full overflow-hidden bg-black">
+              <div class="aspect-video w-full overflow-hidden bg-black rounded-xl">
                 <iframe
                   :src="viewerModal.mediaUrl"
                   class="w-full h-full border-0"
@@ -2085,7 +2289,7 @@
               <div class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 overflow-auto max-h-[62vh]">
                 <table class="w-full border-collapse text-xs">
                   <tbody>
-                    <tr v-for="(row, rIdx) in (viewerModal.sheets[viewerModal.activeSheetIdx]?.rows || [])" :key="rIdx" class="border-b border-slate-100 dark:border-slate-800">
+                    <tr v-for="(row, rIdx) in (viewerModal.sheets[viewerModal.activeSheetIdx]?.rows || [])" :key="rIdx" class="border-b border-slate-100 dark:border-slate-800" :class="rIdx === 0 ? 'bg-slate-50 dark:bg-slate-800/80 font-semibold' : ''">
                       <td v-for="(cell, cIdx) in row" :key="cIdx" class="px-2.5 py-1.5 border-e border-slate-100 dark:border-slate-800 whitespace-nowrap text-slate-700 dark:text-slate-200">
                         {{ cell }}
                       </td>
@@ -2099,11 +2303,25 @@
               <article
                 v-for="slide in viewerModal.slides"
                 :key="slide.num"
-                class="py-3 first:pt-1 space-y-1.5"
+                class="py-3 first:pt-1 space-y-2"
               >
                 <p class="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">#{{ slide.num }}</p>
+                <img
+                  v-for="(imgUrl, iIdx) in (slide.images || [])"
+                  :key="iIdx"
+                  :src="imgUrl"
+                  alt=""
+                  class="max-h-56 w-auto rounded-xl border border-slate-200 dark:border-slate-800 object-contain"
+                />
                 <p v-for="(line, lIdx) in slide.lines" :key="lIdx" class="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">{{ line }}</p>
               </article>
+            </div>
+
+            <div v-else-if="viewerModal.type === 'text'" class="space-y-2">
+              <p v-if="viewerModal.legacyNotice" class="text-[11px] font-medium text-amber-700 dark:text-amber-300 border-y border-amber-200/80 dark:border-amber-800/70 py-1.5">
+                {{ viewerModal.legacyNotice }}
+              </p>
+              <pre class="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap break-words leading-relaxed font-sans max-h-[62vh] overflow-auto">{{ viewerModal.textContent }}</pre>
             </div>
 
             <div v-else class="py-10 px-4 text-center space-y-3">
@@ -2374,7 +2592,7 @@
       </div>
 
       <!-- ==================== MODAL: CONFIRM DELETE ==================== -->
-      <div v-if="deleteModal.open" class="fixed inset-0 z-[60] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @click.self="deleteModal.open = false">
+      <div v-if="deleteModal.open" class="fixed inset-0 z-[75] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4" @click.self="deleteModal.open = false">
         <div class="w-full max-w-xs bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-4 text-center">
           <span class="w-12 h-12 rounded-2xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -2851,6 +3069,25 @@
           adminR2On: 'Cloudflare R2 : Activé',
           adminR2Off: 'Cloudflare R2 : Désactivé',
           toastR2Updated: 'Accès Cloudflare R2 mis à jour.',
+          dualStorageTooltip: 'Stockage double actif (Cloudflare R2 + Google Drive)',
+          uploadStrategyTitle: 'Stratégie de stockage des fichiers',
+          strategySeparateTitle: 'Utiliser séparément (service par défaut)',
+          strategySeparateDesc: 'Chaque fichier est envoyé uniquement vers le service sélectionné par défaut.',
+          defaultServiceLabel: 'Par défaut :',
+          strategyBothTitle: 'Envoyer sur les deux services (Résilience)',
+          strategyBothDesc: 'Chaque fichier est enregistré sur Cloudflare R2 ET Google Drive pour une double sécurité.',
+          dualMirrorPartialToast: 'Enregistré sur un seul service ({detail}).',
+          viewerLoadMorePages: 'Charger les pages suivantes',
+          viewerLegacyTextNotice: 'Aperçu texte du format ancien (.doc/.ppt). Enregistrez en .docx/.pptx pour la mise en page complète.',
+          deleteFileConfirmBody: 'Supprimer définitivement « {name} » ?',
+          deleteTagConfirmBody: 'Supprimer le tag « {name} » ?',
+          confirmDisconnectStorageBody: 'Déconnecter {service} de cette session ?',
+          addTagPlaceholder: 'Nouveau tag filière / niveau...',
+          addTagBtn: 'Ajouter',
+          linkClassesLabel: 'Lier avec d\'autres classes',
+          linkClassesHint: 'Les classes liées partagent les mêmes dossiers et fichiers tout en gardant un suivi indépendant.',
+          linkClassesBtnTooltip: 'Lier / modifier la classe',
+          sharedResourcesBanner: 'Ressources partagées avec : {names} · Progression indépendante par classe',
           gdriveConnectedMsg: 'Google Drive connecté · Dossier « Program Progress Tracker » prêt.',
           gdriveNotConnectedMsg: 'Google Drive non connecté dans cette session.',
           gdriveConnectBtn: 'Connecter mon Google Drive',
@@ -3114,6 +3351,25 @@
           adminR2On: 'Cloudflare R2: Enabled',
           adminR2Off: 'Cloudflare R2: Disabled',
           toastR2Updated: 'Cloudflare R2 access updated.',
+          dualStorageTooltip: 'Dual Resilient Storage (Cloudflare R2 + Google Drive)',
+          uploadStrategyTitle: 'File Upload Strategy',
+          strategySeparateTitle: 'Use separately (default service)',
+          strategySeparateDesc: 'Each uploaded file is saved only to your chosen default storage service.',
+          defaultServiceLabel: 'Default:',
+          strategyBothTitle: 'Upload to both services (Resilience)',
+          strategyBothDesc: 'Every file is mirrored to both Cloudflare R2 and Google Drive for automatic failover.',
+          dualMirrorPartialToast: 'Saved to one service only ({detail}).',
+          viewerLoadMorePages: 'Load next pages',
+          viewerLegacyTextNotice: 'Text preview for legacy format (.doc/.ppt). Export as .docx/.pptx for full layout.',
+          deleteFileConfirmBody: 'Permanently delete "{name}"?',
+          deleteTagConfirmBody: 'Delete track/level tag "{name}"?',
+          confirmDisconnectStorageBody: 'Disconnect {service} from this session?',
+          addTagPlaceholder: 'New track / level tag...',
+          addTagBtn: 'Add',
+          linkClassesLabel: 'Link with other classes',
+          linkClassesHint: 'Linked classes share the same folders and files while keeping independent progress.',
+          linkClassesBtnTooltip: 'Link / edit class',
+          sharedResourcesBanner: 'Shared resources with: {names} · Independent progress per class',
           gdriveConnectedMsg: 'Google Drive connected · "Program Progress Tracker" folder ready.',
           gdriveNotConnectedMsg: 'Google Drive is not connected for this session.',
           gdriveConnectBtn: 'Connect my Google Drive',
@@ -3377,6 +3633,25 @@
           adminR2On: 'Cloudflare R2: مفعّل',
           adminR2Off: 'Cloudflare R2: معطّل',
           toastR2Updated: 'تم تحديث صلاحية Cloudflare R2.',
+          dualStorageTooltip: 'التخزين المزدوج مفعّل (Cloudflare R2 + Google Drive)',
+          uploadStrategyTitle: 'خطة حفظ الملفات',
+          strategySeparateTitle: 'استخدام كل خدمة بشكل منفصل (الافتراضي)',
+          strategySeparateDesc: 'يُرفع كل ملف إلى خدمة التخزين الافتراضية المختارة فقط.',
+          defaultServiceLabel: 'الافتراضية:',
+          strategyBothTitle: 'الرفع إلى الخدمتين معاً (حماية مزدوجة)',
+          strategyBothDesc: 'يتم حفظ كل ملف في Cloudflare R2 وGoogle Drive معاً لنسخ احتياطي تلقائي.',
+          dualMirrorPartialToast: 'تم الحفظ في خدمة واحدة فقط ({detail}).',
+          viewerLoadMorePages: 'تحميل الصفحات التالية',
+          viewerLegacyTextNotice: 'معاينة نصية للصيغة القديمة (.doc/.ppt). يُنصح بالحفظ بصيغة .docx/.pptx للتنسيق الكامل.',
+          deleteFileConfirmBody: 'حذف «{name}» نهائياً؟',
+          deleteTagConfirmBody: 'حذف الوسم «{name}»؟',
+          confirmDisconnectStorageBody: 'فصل {service} من هذه الجلسة؟',
+          addTagPlaceholder: 'وسم شعبة أو مستوى جديد...',
+          addTagBtn: 'إضافة',
+          linkClassesLabel: 'ربط مع أقسام أخرى',
+          linkClassesHint: 'الأقسام المرتبطة تتشارك المجلدات والملفات نفسها مع بقاء التقدّم مستقلاً لكل قسم.',
+          linkClassesBtnTooltip: 'ربط / تعديل القسم',
+          sharedResourcesBanner: 'موارد مشتركة مع: {names} · التقدّم مستقل لكل قسم',
           gdriveConnectedMsg: 'تم ربط Google Drive · مجلد «Program Progress Tracker» جاهز.',
           gdriveNotConnectedMsg: 'Google Drive غير مربوط في هذه الجلسة.',
           gdriveConnectBtn: 'ربط Google Drive الخاص بي',
@@ -3483,11 +3758,18 @@
         if (ext === 'doc' || ext === 'docx' || mime.includes('wordprocessingml') || mime === 'application/msword') {
           return { kind: 'word', ext: ext || 'docx' };
         }
-        if (ext === 'xls' || ext === 'xlsx' || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel') {
+        if (ext === 'xls' || ext === 'xlsx' || ext === 'csv' || ext === 'ods' || mime.includes('spreadsheetml') || mime === 'application/vnd.ms-excel' || mime === 'text/csv') {
           return { kind: 'excel', ext: ext || 'xlsx' };
         }
         if (ext === 'ppt' || ext === 'pptx' || mime.includes('presentationml') || mime === 'application/vnd.ms-powerpoint') {
           return { kind: 'powerpoint', ext: ext || 'pptx' };
+        }
+        if (['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext) || mime.startsWith('image/')) {
+          if (ext === 'svg' || mime.includes('svg')) return null;
+          return { kind: 'image', ext: ext || 'png' };
+        }
+        if (ext === 'txt' || ext === 'md' || mime === 'text/plain') {
+          return { kind: 'text', ext: ext || 'txt' };
         }
         if (['mp4', 'webm', 'mov', 'm4v', 'avi', 'mkv'].includes(ext) || mime.startsWith('video/')) {
           return { kind: 'video', ext: ext || 'mp4' };
@@ -3565,7 +3847,7 @@
             if (f?.r2Key) {
               result.push({
                 r2Key: String(f.r2Key),
-                storage: f.storage === 'r2_byo' ? 'r2_byo' : 'r2_shared',
+                storage: (f.r2Storage || f.storage) === 'r2_byo' ? 'r2_byo' : 'r2_shared',
               });
             }
           }
@@ -3625,21 +3907,25 @@
       }
 
       function buildClassDoc(cls) {
+        const currId = String(cls.curriculumId || '').trim().slice(0, 128);
         return {
           id: String(cls.id),
           name: String(cls.name || '').trim().slice(0, 120),
           filiere: String(cls.filiere || '').trim().slice(0, 80),
+          ...(currId ? { curriculumId: currId } : {}),
           createdAt: Number.isFinite(cls.createdAt) ? Math.max(0, Math.trunc(cls.createdAt)) : Date.now(),
         };
       }
 
       function buildNodeDoc(node) {
+        const currId = node.curriculumId ? String(node.curriculumId).trim().slice(0, 128) : '';
         return {
           id: String(node.id),
           parentId: node.parentId ? String(node.parentId) : null,
           type: String(node.type),
           title: String(node.title || '').trim().slice(0, 200),
           files: Array.isArray(node.files) ? node.files.slice(0, 25) : [],
+          ...(currId ? { curriculumId: currId } : {}),
           createdAt: Number.isFinite(node.createdAt) ? Math.max(0, Math.trunc(node.createdAt)) : Date.now(),
         };
       }
@@ -3831,12 +4117,13 @@
           return Math.min(100, Math.round(((cfUsage.value.usedBytes || 0) / quota) * 1000) / 10);
         });
         const clientStorageProvider = ref('gdrive');
+        const storageStrategy = ref('separate'); // 'separate' | 'both'
         const gdriveState = ref({ connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false, error: '' });
         const gdriveUsagePercent = computed(() => {
           if (!gdriveState.value.limitBytes) return 0;
           return Math.min(100, Math.round((gdriveState.value.usedBytes / gdriveState.value.limitBytes) * 1000) / 10);
         });
-        const cfModal = ref({ open: false, saving: false, accountId: '', bucketName: '', accessKeyId: '', secretAccessKey: '' });
+        const cfModal = ref({ open: false, saving: false, viewTab: 'r2', accountId: '', bucketName: '', accessKeyId: '', secretAccessKey: '' });
         const videoModal = ref({ open: false, url: '', title: '', thumbnailUrl: '', provider: '', loadingMeta: false, manualTitle: false });
         const viewerModal = ref({
           open: false,
@@ -3847,6 +4134,13 @@
           type: '',
           mediaUrl: '',
           blobObjectUrl: '',
+          blobUrls: [],
+          pdfPages: [],
+          pdfTotalPages: 0,
+          pdfLoadedPages: 0,
+          pdfLoadingMore: false,
+          textContent: '',
+          legacyNotice: '',
           htmlContent: '',
           sheets: [],
           activeSheetIdx: 0,
@@ -3893,6 +4187,7 @@
         const classes = ref([]);
         const nodes = ref([]);
         const progressMap = ref({}); // key: `${classId}_${seanceId}` -> progress doc
+        const userTags = ref([]);
         const sessionFileUrls = ref({}); // fallback object URLs for legacy local files
 
         // --- Firebase Handles ---
@@ -3900,6 +4195,7 @@
         let auth = null;
         const currentUser = ref(null);
         let seededStarterData = false;
+        let tagsSeededOnce = false;
         let initialSeedCheckDone = false;
         let classesLoaded = false;
         let nodesLoaded = false;
@@ -3916,15 +4212,28 @@
         let unsubClasses = null;
         let unsubNodes = null;
         let unsubProgress = null;
+        let unsubTags = null;
         let unsubAdminRequests = null;
         let unsubAdminBanned = null;
 
         const isAdmin = computed(() => PPTCore.isAdminUser(currentUser.value));
         const clientHasR2Access = computed(() => isAdmin.value || Boolean(currentAccessRecord.value?.r2Enabled));
-        const navShowsCloudflare = computed(() => isAdmin.value || (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo'));
+        const r2ActiveForUser = computed(() => (
+          isAdmin.value
+            ? Boolean(cfUsage.value.configured || cfStatus.value.configured || appSettings.value.sharedStorageEnabled)
+            : Boolean(clientHasR2Access.value && (cfStatus.value.configured || appSettings.value.sharedStorageEnabled))
+        ));
+        const hasBothStoragesActivated = computed(() => r2ActiveForUser.value && Boolean(gdriveState.value.connected));
+        const isDualUploadMode = computed(() => hasBothStoragesActivated.value && storageStrategy.value === 'both');
+        const navShowsCloudflare = computed(() => {
+          if (isDualUploadMode.value) return true;
+          if (isAdmin.value) return clientStorageProvider.value !== 'gdrive' || !gdriveState.value.connected;
+          return clientHasR2Access.value && clientStorageProvider.value === 'r2_byo';
+        });
         watch(clientHasR2Access, (allowed) => {
-          if (!allowed && clientStorageProvider.value === 'r2_byo') {
-            clientStorageProvider.value = 'gdrive';
+          if (!allowed) {
+            if (clientStorageProvider.value === 'r2_byo') clientStorageProvider.value = 'gdrive';
+            storageStrategy.value = 'separate';
           }
         });
         function isAdminRequestRow(req) {
@@ -3956,6 +4265,7 @@
           editingId: null,
           name: '',
           filiere: '',
+          linkedClassIds: [],
         });
 
         const deleteModal = ref({
@@ -3965,12 +4275,10 @@
           onConfirm: null,
         });
 
-        const filiereSuggestions = computed(() => [
-          t('filiereSci'),
-          t('filiereLit'),
-          t('filiereLang'),
-          t('filiereMgmt'),
-        ]);
+        const tagDraft = ref('');
+        const editingTagId = ref(null);
+        const editingTagName = ref('');
+        const filiereSuggestions = computed(() => userTags.value.map(tg => tg.name));
 
         // --- Helper: Toast ---
         let toastTimer = null;
@@ -4003,35 +4311,59 @@
           return doc(db, 'users', currentUser.value.uid, colName, docId);
         }
 
-        // --- Computed: Hierarchy & Navigation ---
+        // --- Computed: Hierarchy, Linked Curriculums & Navigation ---
+        function getClassCurriculumId(cls) {
+          return (cls && cls.curriculumId) ? String(cls.curriculumId) : 'legacy_shared';
+        }
+        function getLinkedClasses(cls) {
+          if (!cls) return [];
+          const currId = getClassCurriculumId(cls);
+          return classes.value.filter(c => c.id !== cls.id && getClassCurriculumId(c) === currId);
+        }
         const activeClass = computed(() => classes.value.find(c => c.id === activeClassId.value) || null);
-        const currentFolder = computed(() => nodes.value.find(n => n.id === currentFolderId.value) || null);
-        const selectedSeance = computed(() => nodes.value.find(n => n.id === selectedSeanceId.value) || null);
+        const activeCurriculumId = computed(() => activeClass.value ? getClassCurriculumId(activeClass.value) : 'legacy_shared');
+        const activeLinkedClasses = computed(() => activeClass.value ? getLinkedClasses(activeClass.value) : []);
+        const currentCurriculumNodes = computed(() => {
+          const currId = activeCurriculumId.value;
+          return nodes.value.filter(n => (n.curriculumId || 'legacy_shared') === currId);
+        });
+        const currentFolder = computed(() => currentCurriculumNodes.value.find(n => n.id === currentFolderId.value) || null);
+        const selectedSeance = computed(() => currentCurriculumNodes.value.find(n => n.id === selectedSeanceId.value) || null);
 
         const breadcrumbs = computed(() => {
           const trail = [];
           let ptr = currentFolder.value;
           while (ptr) {
             trail.unshift(ptr);
-            ptr = nodes.value.find(n => n.id === ptr.parentId) || null;
+            ptr = currentCurriculumNodes.value.find(n => n.id === ptr.parentId) || null;
           }
           return trail;
         });
 
         const currentChildren = computed(() => {
-          return nodes.value
+          return currentCurriculumNodes.value
             .filter(n => (n.parentId || null) === (currentFolderId.value || null))
             .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
         });
 
         const isItemNode = (item) => PPTCore.isItemNode(item);
-        const totalSeanceCount = computed(() => nodes.value.filter(n => PPTCore.isItemNode(n)).length);
+        const totalSeanceCount = computed(() => currentCurriculumNodes.value.filter(n => PPTCore.isItemNode(n)).length);
 
         const currentSeanceProgress = computed(() => {
           if (!activeClassId.value || !selectedSeanceId.value) {
             return { status: 'todo', note: '', updatedAt: null };
           }
           return getSeanceProgress(activeClassId.value, selectedSeanceId.value);
+        });
+
+        watch(activeClassId, (newId, oldId) => {
+          if (!newId || !oldId || newId === oldId) return;
+          const oldCls = classes.value.find(c => c.id === oldId);
+          const newCls = classes.value.find(c => c.id === newId);
+          if (oldCls && newCls && getClassCurriculumId(oldCls) !== getClassCurriculumId(newCls)) {
+            selectedSeanceId.value = null;
+            currentFolderId.value = null;
+          }
         });
 
         // Sync noteDraft when switching séance or active class
@@ -4045,13 +4377,20 @@
           return progressMap.value[`${classId}_${seanceId}`] || { status: 'todo', note: '', updatedAt: null };
         }
 
+        function getClassSeances(classId) {
+          const cls = classes.value.find(c => c.id === classId);
+          const currId = cls ? getClassCurriculumId(cls) : activeCurriculumId.value;
+          return nodes.value.filter(n => PPTCore.isItemNode(n) && (n.curriculumId || 'legacy_shared') === currId);
+        }
+
         function getDescendantSeances(folderId) {
-          if (!folderId) return nodes.value.filter(n => PPTCore.isItemNode(n));
+          const scopeNodes = currentCurriculumNodes.value;
+          if (!folderId) return scopeNodes.filter(n => PPTCore.isItemNode(n));
           const result = [];
           const stack = [folderId];
           while (stack.length > 0) {
             const curr = stack.pop();
-            const children = nodes.value.filter(n => n.parentId === curr);
+            const children = scopeNodes.filter(n => n.parentId === curr);
             for (const child of children) {
               if (PPTCore.isItemNode(child)) result.push(child);
               else stack.push(child.id);
@@ -4073,12 +4412,12 @@
         }
 
         function getClassCompletedCount(classId) {
-          const seances = nodes.value.filter(n => PPTCore.isItemNode(n));
+          const seances = getClassSeances(classId);
           return seances.filter(s => getSeanceProgress(classId, s.id).status === 'done').length;
         }
 
         function getClassOverallProgress(classId) {
-          const seances = nodes.value.filter(n => PPTCore.isItemNode(n));
+          const seances = getClassSeances(classId);
           if (seances.length === 0) return 0;
           const done = seances.filter(s => getSeanceProgress(classId, s.id).status === 'done').length;
           return Math.round((done / seances.length) * 100);
@@ -4229,9 +4568,13 @@
         }
 
         async function openCfModal() {
+          const initialTab = isAdmin.value
+            ? (clientStorageProvider.value === 'gdrive' && gdriveState.value.connected ? 'gdrive' : 'r2')
+            : (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo' ? 'r2' : 'gdrive');
           cfModal.value = {
             open: true,
             saving: false,
+            viewTab: initialTab,
             accountId: cfStatus.value.accountId || '',
             bucketName: cfStatus.value.bucketName || '',
             accessKeyId: '',
@@ -4239,6 +4582,9 @@
           };
           if (isAdmin.value) {
             await loadCfUsage();
+            if (gdriveState.value.accessToken) {
+              await initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
+            }
           } else {
             if (!clientHasR2Access.value) {
               clientStorageProvider.value = 'gdrive';
@@ -4246,12 +4592,20 @@
               await loadCfConfig();
               cfModal.value.accountId = cfStatus.value.accountId || '';
               cfModal.value.bucketName = cfStatus.value.bucketName || '';
+              if (cfStatus.value.configured) await loadCfUsage();
             }
-            if ((!clientHasR2Access.value || clientStorageProvider.value === 'gdrive') && gdriveState.value.accessToken) {
+            if (gdriveState.value.accessToken) {
               await initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
-            } else if (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo' && cfStatus.value.configured) {
-              await loadCfUsage();
             }
+          }
+        }
+
+        function switchStorageModalTab(tab) {
+          cfModal.value.viewTab = tab;
+          if (tab === 'r2') {
+            if (isAdmin.value || cfStatus.value.configured) loadCfUsage();
+          } else if (tab === 'gdrive' && gdriveState.value.accessToken) {
+            initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
           }
         }
 
@@ -4298,13 +4652,14 @@
           }
         }
 
-        // --- Client Google Drive BYO Helpers ---
-        function readStoragePref(uid) {
+        // --- Client & Admin Storage Strategy & Google Drive Helpers ---
+        function readStoragePref(uid, forAdmin = false) {
           try {
             const val = localStorage.getItem(`ppt_storage_pref_${uid}`);
-            return val === 'r2_byo' || val === 'gdrive' ? val : 'gdrive';
+            if (val === 'r2_byo' || val === 'gdrive') return val;
+            return forAdmin ? 'r2_byo' : 'gdrive';
           } catch {
-            return 'gdrive';
+            return forAdmin ? 'r2_byo' : 'gdrive';
           }
         }
 
@@ -4312,6 +4667,31 @@
           try {
             if (uid) localStorage.setItem(`ppt_storage_pref_${uid}`, mode);
           } catch {}
+        }
+
+        function readStorageStrategy(uid) {
+          try {
+            const val = localStorage.getItem(`ppt_storage_strategy_${uid}`);
+            return val === 'both' ? 'both' : 'separate';
+          } catch {
+            return 'separate';
+          }
+        }
+
+        function setStorageStrategyMode(mode) {
+          const clean = mode === 'both' ? 'both' : 'separate';
+          storageStrategy.value = clean;
+          try {
+            if (currentUser.value?.uid) localStorage.setItem(`ppt_storage_strategy_${currentUser.value.uid}`, clean);
+          } catch {}
+          showToast(t('toastSaved'));
+        }
+
+        function selectDefaultUploadService(mode) {
+          const clean = mode === 'gdrive' ? 'gdrive' : 'r2_byo';
+          clientStorageProvider.value = clean;
+          if (currentUser.value?.uid) saveStoragePref(currentUser.value.uid, clean);
+          showToast(t('toastSaved'));
         }
 
         function formatDriveApiError(errJson, status) {
@@ -4420,7 +4800,7 @@
         }
 
         async function initDriveWorkspace(uid, token) {
-          if (!uid || !token || isAdmin.value) return;
+          if (!uid || !token) return;
           try {
             await ensureDriveRootFolder(token);
             await loadGdriveQuota();
@@ -4460,8 +4840,10 @@
               throw new Error(t('gdriveNeedConnectPrompt'));
             }
             storeDriveSessionToken(currentUser.value.uid, token, 3500);
-            clientStorageProvider.value = 'gdrive';
-            saveStoragePref(currentUser.value.uid, 'gdrive');
+            if (!isAdmin.value && !clientHasR2Access.value) {
+              clientStorageProvider.value = 'gdrive';
+              saveStoragePref(currentUser.value.uid, 'gdrive');
+            }
             await ensureDriveRootFolder(token);
             await loadGdriveQuota();
             showToast(t('toastSaved'));
@@ -4474,6 +4856,30 @@
           } finally {
             cfModal.value.saving = false;
           }
+        }
+
+        function confirmDisconnectGoogleDrive() {
+          deleteModal.value = {
+            open: true,
+            title: t('deleteConfirmTitle'),
+            message: t('confirmDisconnectStorageBody', { service: 'Google Drive' }),
+            onConfirm: () => {
+              disconnectGoogleDrive();
+              if (storageStrategy.value === 'both') setStorageStrategyMode('separate');
+            },
+          };
+        }
+
+        function confirmDeleteCfConfig() {
+          deleteModal.value = {
+            open: true,
+            title: t('deleteConfirmTitle'),
+            message: t('confirmDisconnectStorageBody', { service: 'Cloudflare R2' }),
+            onConfirm: async () => {
+              await deleteCfConfig();
+              if (storageStrategy.value === 'both') setStorageStrategyMode('separate');
+            },
+          };
         }
 
         function disconnectGoogleDrive() {
@@ -4716,6 +5122,7 @@
               type: nodeModal.value.type,
               title,
               files: [],
+              curriculumId: activeCurriculumId.value,
               createdAt: Date.now(),
             };
             await persistNode(newNode);
@@ -4797,12 +5204,109 @@
           };
         }
 
-        // --- CRUD: Classes ---
+        // --- CRUD: Track / Level Tags ---
+        async function addUserTag() {
+          const name = tagDraft.value.trim().slice(0, 80);
+          if (!name || !db || !currentUser.value) return;
+          if (userTags.value.some(tg => tg.name.toLowerCase() === name.toLowerCase())) {
+            classModal.value.filiere = name;
+            tagDraft.value = '';
+            return;
+          }
+          const newTag = { id: genId('tag'), name, kind: 'tag', createdAt: Date.now() };
+          try {
+            await setDoc(userDoc('tags', newTag.id), newTag);
+            classModal.value.filiere = name;
+            tagDraft.value = '';
+            showToast(t('toastSaved'));
+          } catch (err) {
+            console.error('addUserTag error:', err);
+            showToast(t('saveErrorToast'));
+          }
+        }
+
+        function startEditTag(tag) {
+          editingTagId.value = tag.id;
+          editingTagName.value = tag.name;
+        }
+
+        async function saveEditedTag(tag) {
+          const nextName = editingTagName.value.trim().slice(0, 80);
+          if (!nextName || !db || !currentUser.value) return;
+          const oldName = tag.name;
+          try {
+            await setDoc(userDoc('tags', tag.id), {
+              id: tag.id,
+              name: nextName,
+              kind: 'tag',
+              createdAt: tag.createdAt || Date.now(),
+            });
+            if (classModal.value.filiere === oldName) {
+              classModal.value.filiere = nextName;
+            }
+            const affectedClasses = classes.value.filter(c => c.filiere === oldName);
+            for (const c of affectedClasses) {
+              await persistClass({ ...c, filiere: nextName });
+            }
+            editingTagId.value = null;
+            editingTagName.value = '';
+            showToast(t('toastSaved'));
+          } catch (err) {
+            console.error('saveEditedTag error:', err);
+            showToast(t('saveErrorToast'));
+          }
+        }
+
+        function confirmDeleteTag(tag) {
+          if (!tag) return;
+          deleteModal.value = {
+            open: true,
+            title: t('deleteConfirmTitle'),
+            message: t('deleteTagConfirmBody', { name: tag.name }),
+            onConfirm: async () => {
+              if (db && currentUser.value) {
+                await deleteDoc(userDoc('tags', tag.id));
+              }
+              if (classModal.value.filiere === tag.name) {
+                classModal.value.filiere = '';
+              }
+              if (editingTagId.value === tag.id) {
+                editingTagId.value = null;
+              }
+              showToast(t('toastDeleted'));
+            },
+          };
+        }
+
+        // --- CRUD: Classes & Linking ---
+        function toggleLinkedClassSelection(otherId) {
+          const list = [...(classModal.value.linkedClassIds || [])];
+          const idx = list.indexOf(otherId);
+          if (idx >= 0) list.splice(idx, 1);
+          else list.push(otherId);
+          classModal.value.linkedClassIds = list;
+        }
+
         function openClassModal(cls = null) {
+          tagDraft.value = '';
+          editingTagId.value = null;
+          editingTagName.value = '';
           if (cls) {
-            classModal.value = { open: true, editingId: cls.id, name: cls.name, filiere: cls.filiere };
+            classModal.value = {
+              open: true,
+              editingId: cls.id,
+              name: cls.name,
+              filiere: cls.filiere,
+              linkedClassIds: getLinkedClasses(cls).map(c => c.id),
+            };
           } else {
-            classModal.value = { open: true, editingId: null, name: '', filiere: t('filiereSci') };
+            classModal.value = {
+              open: true,
+              editingId: null,
+              name: '',
+              filiere: userTags.value[0]?.name || '',
+              linkedClassIds: [],
+            };
           }
         }
 
@@ -4811,13 +5315,81 @@
           const filiere = classModal.value.filiere.trim() || '';
           if (!name) return;
 
+          const linkedIds = Array.isArray(classModal.value.linkedClassIds)
+            ? classModal.value.linkedClassIds.filter(id => id !== classModal.value.editingId)
+            : [];
+          const hasLegacyRootNodes = nodes.value.some(n => !n.curriculumId || n.curriculumId === 'legacy_shared');
+
           if (classModal.value.editingId) {
             const existing = classes.value.find(c => c.id === classModal.value.editingId);
             if (!existing) return;
-            await persistClass({ ...existing, name, filiere });
+            const prevLinked = getLinkedClasses(existing);
+            let targetCurriculumId = getClassCurriculumId(existing);
+
+            if (linkedIds.length > 0) {
+              const partnerWithNodes = linkedIds
+                .map(pid => classes.value.find(c => c.id === pid))
+                .find(p => p && nodes.value.some(n => (n.curriculumId || 'legacy_shared') === getClassCurriculumId(p)));
+              const selfHasNodes = nodes.value.some(n => (n.curriculumId || 'legacy_shared') === targetCurriculumId);
+              if (!selfHasNodes && partnerWithNodes) {
+                targetCurriculumId = getClassCurriculumId(partnerWithNodes);
+              } else if (linkedIds.length > 0 && !selfHasNodes) {
+                const firstPartner = classes.value.find(c => c.id === linkedIds[0]);
+                if (firstPartner) targetCurriculumId = getClassCurriculumId(firstPartner);
+              }
+
+              await persistClass({ ...existing, name, filiere, curriculumId: targetCurriculumId });
+
+              for (const pid of linkedIds) {
+                const pCls = classes.value.find(c => c.id === pid);
+                if (!pCls) continue;
+                const oldPartnerCurr = getClassCurriculumId(pCls);
+                if (oldPartnerCurr !== targetCurriculumId) {
+                  await persistClass({ ...pCls, curriculumId: targetCurriculumId });
+                  const orphanNodes = nodes.value.filter(n => (n.curriculumId || 'legacy_shared') === oldPartnerCurr);
+                  for (const n of orphanNodes) {
+                    await persistNode({ ...n, curriculumId: targetCurriculumId });
+                  }
+                }
+              }
+
+              for (const prevCls of prevLinked) {
+                if (!linkedIds.includes(prevCls.id)) {
+                  await persistClass({ ...prevCls, curriculumId: prevCls.id });
+                }
+              }
+            } else {
+              const nextCurrId = prevLinked.length > 0 ? existing.id : targetCurriculumId;
+              await persistClass({ ...existing, name, filiere, curriculumId: nextCurrId });
+            }
             showToast(t('classUpdatedToast'));
           } else {
-            const newCls = { id: genId('cls'), name, filiere, createdAt: Date.now() };
+            const newId = genId('cls');
+            let targetCurriculumId = newId;
+            if (linkedIds.length > 0) {
+              const partner = linkedIds
+                .map(pid => classes.value.find(c => c.id === pid))
+                .find(Boolean);
+              if (partner) {
+                targetCurriculumId = getClassCurriculumId(partner);
+              }
+              for (const pid of linkedIds) {
+                const pCls = classes.value.find(c => c.id === pid);
+                if (!pCls) continue;
+                const oldPartnerCurr = getClassCurriculumId(pCls);
+                if (oldPartnerCurr !== targetCurriculumId) {
+                  await persistClass({ ...pCls, curriculumId: targetCurriculumId });
+                  const orphanNodes = nodes.value.filter(n => (n.curriculumId || 'legacy_shared') === oldPartnerCurr);
+                  for (const n of orphanNodes) {
+                    await persistNode({ ...n, curriculumId: targetCurriculumId });
+                  }
+                }
+              }
+            } else if (classes.value.length === 0 && hasLegacyRootNodes) {
+              targetCurriculumId = 'legacy_shared';
+            }
+
+            const newCls = { id: newId, name, filiere, curriculumId: targetCurriculumId, createdAt: Date.now() };
             await persistClass(newCls);
             if (!activeClassId.value) activeClassId.value = newCls.id;
             showToast(t('classAddedToast'));
@@ -4986,6 +5558,28 @@
           return '';
         }
 
+        function resolveUploadTargets() {
+          if (hasBothStoragesActivated.value && storageStrategy.value === 'both') {
+            return { uploadToR2: true, uploadToDrive: true };
+          }
+          if (isAdmin.value) {
+            if (clientStorageProvider.value === 'gdrive' && gdriveState.value.connected) {
+              return { uploadToR2: false, uploadToDrive: true };
+            }
+            return { uploadToR2: true, uploadToDrive: false };
+          }
+          if (!appSettings.value.sharedStorageEnabled) {
+            if (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo') {
+              return { uploadToR2: true, uploadToDrive: false };
+            }
+            return { uploadToR2: false, uploadToDrive: true };
+          }
+          if (clientHasR2Access.value && gdriveState.value.connected && clientStorageProvider.value === 'gdrive') {
+            return { uploadToR2: false, uploadToDrive: true };
+          }
+          return { uploadToR2: true, uploadToDrive: false };
+        }
+
         async function handleFileUpload(event) {
           const pickedFiles = event.target.files;
           const targetNode = getActiveFileTarget();
@@ -5003,86 +5597,107 @@
             return;
           }
 
-          const useGdrive = !isAdmin.value && !appSettings.value.sharedStorageEnabled && (!clientHasR2Access.value || clientStorageProvider.value === 'gdrive');
+          const { uploadToR2, uploadToDrive } = resolveUploadTargets();
           const addedEntries = [];
+          let mirrorWarning = '';
           try {
             let driveToken = '';
             let driveFolderId = '';
-            if (useGdrive) {
+            if (uploadToDrive) {
               driveToken = (await ensureActiveDriveToken()) || (await connectGoogleDrive()) || '';
               if (!driveToken) {
-                showToast(t('gdriveNeedConnectPrompt'));
-                openCfModal();
-                return;
+                if (!uploadToR2) {
+                  showToast(t('gdriveNeedConnectPrompt'));
+                  cfModal.value.viewTab = 'gdrive';
+                  openCfModal();
+                  return;
+                }
+                mirrorWarning = t('gdriveNeedConnectPrompt');
+              } else {
+                driveFolderId = await ensureDriveRootFolder(driveToken);
               }
-              driveFolderId = await ensureDriveRootFolder(driveToken);
             }
 
-            const idToken = useGdrive ? '' : await currentUser.value.getIdToken();
+            const idToken = uploadToR2 ? await currentUser.value.getIdToken() : '';
             for (let i = 0; i < check.items.length; i++) {
               const item = check.items[i];
               const fileId = genId('file');
               uploadProgress.value = { active: true, current: i + 1, total: check.items.length, name: item.name, percent: 0 };
 
               const thumbUrl = item.kind === 'video' ? await captureLocalVideoThumbnail(item.file) : '';
+              let r2Result = null;
+              let driveResult = null;
 
-              if (useGdrive) {
-                const uploaded = await uploadFileToGoogleDrive(driveToken, driveFolderId, item.file, (pct) => {
-                  uploadProgress.value.percent = pct;
-                });
-                addedEntries.push({
-                  id: fileId,
-                  name: item.name,
-                  ext: item.ext,
-                  kind: item.kind,
-                  contentType: item.type,
-                  size: item.size,
-                  driveFileId: uploaded.id,
-                  storage: 'gdrive',
-                  ...(thumbUrl ? { thumbnailUrl: thumbUrl } : {}),
-                  addedAt: Date.now(),
-                });
-              } else {
-                const presignResp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/presign-upload`, {
-                  method: 'POST',
-                  headers: {
-                    Authorization: `Bearer ${idToken}`,
-                    'Content-Type': 'application/json',
-                  },
-                  body: JSON.stringify({
-                    fileId,
-                    fileName: item.name,
-                    contentType: item.type,
-                    size: item.size,
-                  }),
-                });
-                const presignData = await presignResp.json().catch(() => ({}));
-                if (!presignResp.ok) {
-                  if (presignResp.status === 412 && presignData?.code === 'BYO_R2_REQUIRED') {
-                    showToast(t('cfByoRequiredPrompt'));
-                    openCfModal();
-                  } else {
-                    showToast(t('toastErrorGeneric', { message: presignData?.detail || presignResp.status }));
+              if (uploadToR2) {
+                try {
+                  const presignResp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/presign-upload`, {
+                    method: 'POST',
+                    headers: {
+                      Authorization: `Bearer ${idToken}`,
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                      fileId,
+                      fileName: item.name,
+                      contentType: item.type,
+                      size: item.size,
+                    }),
+                  });
+                  const presignData = await presignResp.json().catch(() => ({}));
+                  if (!presignResp.ok) {
+                    if (presignResp.status === 412 && presignData?.code === 'BYO_R2_REQUIRED' && !uploadToDrive) {
+                      showToast(t('cfByoRequiredPrompt'));
+                      openCfModal();
+                      break;
+                    }
+                    throw new Error(presignData?.detail || `R2 HTTP ${presignResp.status}`);
                   }
-                  break;
+                  await uploadFileWithXhr(presignData.url, item.file, (pct) => {
+                    uploadProgress.value.percent = uploadToDrive && driveToken ? Math.round(pct * 0.5) : pct;
+                  });
+                  r2Result = { r2Key: presignData.r2Key, storage: presignData.storage };
+                } catch (r2Err) {
+                  if (!uploadToDrive || !driveToken) throw r2Err;
+                  mirrorWarning = r2Err?.message || 'Cloudflare R2 upload skipped';
                 }
+              }
 
-                await uploadFileWithXhr(presignData.url, item.file, (pct) => {
-                  uploadProgress.value.percent = pct;
-                });
+              if (uploadToDrive && driveToken && driveFolderId) {
+                try {
+                  const uploaded = await uploadFileToGoogleDrive(driveToken, driveFolderId, item.file, (pct) => {
+                    uploadProgress.value.percent = r2Result ? 50 + Math.round(pct * 0.5) : pct;
+                  });
+                  driveResult = { driveFileId: uploaded.id };
+                } catch (drvErr) {
+                  if (!r2Result) throw drvErr;
+                  mirrorWarning = drvErr?.message || 'Google Drive upload skipped';
+                }
+              }
 
-                addedEntries.push({
+              if (r2Result || driveResult) {
+                const entry = {
                   id: fileId,
                   name: item.name,
                   ext: item.ext,
                   kind: item.kind,
                   contentType: item.type,
                   size: item.size,
-                  r2Key: presignData.r2Key,
-                  storage: presignData.storage,
                   ...(thumbUrl ? { thumbnailUrl: thumbUrl } : {}),
                   addedAt: Date.now(),
-                });
+                };
+                if (r2Result && driveResult) {
+                  entry.storage = 'dual';
+                  entry.r2Key = r2Result.r2Key;
+                  entry.r2Storage = r2Result.storage;
+                  entry.driveFileId = driveResult.driveFileId;
+                } else if (r2Result) {
+                  entry.storage = r2Result.storage;
+                  entry.r2Key = r2Result.r2Key;
+                } else if (driveResult) {
+                  entry.storage = 'gdrive';
+                  entry.driveFileId = driveResult.driveFileId;
+                }
+                addedEntries.push(entry);
               }
             }
           } catch (err) {
@@ -5096,7 +5711,7 @@
                 ...freshNode,
                 files: [...baseFiles, ...addedEntries],
               });
-              showToast(t('toastFilesAdded', { count: addedEntries.length }));
+              showToast(mirrorWarning ? t('dualMirrorPartialToast', { detail: mirrorWarning }) : t('toastFilesAdded', { count: addedEntries.length }));
             }
             uploadProgress.value = { active: false, current: 0, total: 0, name: '', percent: 0 };
           }
@@ -5193,56 +5808,105 @@
           showToast(t('toastFilesAdded', { count: 1 }));
         }
 
-        async function resolveFileUrl(file, download = false) {
-          if (file?.storage === 'gdrive' && file?.driveFileId) {
-            const token = (await ensureActiveDriveToken()) || (await connectGoogleDrive());
-            if (!token) throw new Error(t('gdriveNeedConnectPrompt'));
-            const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.driveFileId)}?alt=media`, {
-              headers: { Authorization: `Bearer ${token}` },
+        function guessFileMimeType(file) {
+          const ct = String(file?.contentType || '').trim();
+          if (ct && ct !== 'application/octet-stream') return ct;
+          const ext = String(file?.ext || '').toLowerCase();
+          const map = {
+            pdf: 'application/pdf',
+            mp4: 'video/mp4',
+            webm: 'video/webm',
+            mov: 'video/quicktime',
+            m4v: 'video/mp4',
+            avi: 'video/x-msvideo',
+            mkv: 'video/x-matroska',
+            png: 'image/png',
+            jpg: 'image/jpeg',
+            jpeg: 'image/jpeg',
+            webp: 'image/webp',
+            gif: 'image/gif',
+            txt: 'text/plain; charset=utf-8',
+            md: 'text/plain; charset=utf-8',
+            csv: 'text/csv; charset=utf-8',
+          };
+          return map[ext] || 'application/octet-stream';
+        }
+
+        function registerViewerBlobUrl(url) {
+          if (!url) return '';
+          viewerModal.value.blobObjectUrl = url;
+          viewerModal.value.blobUrls = [...(viewerModal.value.blobUrls || []), url];
+          return url;
+        }
+
+        async function fetchDriveBlobUrl(file) {
+          const token = (await ensureActiveDriveToken()) || (await connectGoogleDrive());
+          if (!token) throw new Error(t('gdriveNeedConnectPrompt'));
+          let resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.driveFileId)}?alt=media`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (resp.status === 401) {
+            disconnectGoogleDrive();
+            const freshToken = await connectGoogleDrive();
+            if (!freshToken) throw new Error(t('gdriveNeedConnectPrompt'));
+            resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.driveFileId)}?alt=media`, {
+              headers: { Authorization: `Bearer ${freshToken}` },
             });
-            if (resp.status === 401) {
-              disconnectGoogleDrive();
-              const freshToken = await connectGoogleDrive();
-              if (!freshToken) throw new Error(t('gdriveNeedConnectPrompt'));
-              const retryResp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.driveFileId)}?alt=media`, {
-                headers: { Authorization: `Bearer ${freshToken}` },
-              });
-              if (!retryResp.ok) throw new Error(`Google Drive HTTP ${retryResp.status}`);
-              const retryBlob = await retryResp.blob();
-              const retryUrl = URL.createObjectURL(retryBlob);
-              viewerModal.value.blobObjectUrl = retryUrl;
-              return retryUrl;
-            }
-            if (!resp.ok) throw new Error(`Google Drive HTTP ${resp.status}`);
-            const blob = await resp.blob();
-            const blobUrl = URL.createObjectURL(blob);
-            viewerModal.value.blobObjectUrl = blobUrl;
-            return blobUrl;
           }
-          if (file?.r2Key && currentUser.value) {
-            const idToken = await currentUser.value.getIdToken();
-            const resp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/presign-view`, {
-              method: 'POST',
-              headers: {
-                Authorization: `Bearer ${idToken}`,
-                'Content-Type': 'application/json',
-              },
-              body: JSON.stringify({
-                r2Key: file.r2Key,
-                storage: file.storage || 'r2_shared',
-                fileName: file.name,
-                contentType: file.contentType || '',
-                download,
-              }),
-            });
-            const data = await resp.json().catch(() => ({}));
-            if (!resp.ok || !data?.url) {
-              if (resp.status === 412 && data?.code === 'BYO_R2_REQUIRED') {
-                openCfModal();
-              }
-              throw new Error(data?.detail || `HTTP ${resp.status}`);
+          if (!resp.ok) throw new Error(`Google Drive HTTP ${resp.status}`);
+          const rawBlob = await resp.blob();
+          const typedBlob = new Blob([rawBlob], { type: guessFileMimeType(file) });
+          return registerViewerBlobUrl(URL.createObjectURL(typedBlob));
+        }
+
+        async function fetchR2PresignedUrl(file, download = false) {
+          if (!currentUser.value || !file?.r2Key) throw new Error('R2 missing');
+          const idToken = await currentUser.value.getIdToken();
+          const r2Storage = file.r2Storage || (file.storage === 'r2_byo' ? 'r2_byo' : 'r2_shared');
+          const resp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/presign-view`, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${idToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              r2Key: file.r2Key,
+              storage: r2Storage,
+              fileName: file.name,
+              contentType: file.contentType || '',
+              download,
+            }),
+          });
+          const data = await resp.json().catch(() => ({}));
+          if (!resp.ok || !data?.url) {
+            if (resp.status === 412 && data?.code === 'BYO_R2_REQUIRED') {
+              openCfModal();
             }
-            return data.url;
+            throw new Error(data?.detail || `HTTP ${resp.status}`);
+          }
+          return data.url;
+        }
+
+        async function resolveFileUrl(file, download = false) {
+          const hasR2 = Boolean(file?.r2Key && currentUser.value);
+          const hasDrive = Boolean(file?.driveFileId);
+
+          if (hasR2 && hasDrive) {
+            const tryDriveFirst = clientStorageProvider.value === 'gdrive' && gdriveState.value.connected;
+            const firstFn = tryDriveFirst ? () => fetchDriveBlobUrl(file) : () => fetchR2PresignedUrl(file, download);
+            const fallbackFn = tryDriveFirst ? () => fetchR2PresignedUrl(file, download) : () => fetchDriveBlobUrl(file);
+            try {
+              return await firstFn();
+            } catch (primaryErr) {
+              console.warn('Primary storage unavailable, switching to mirror copy:', primaryErr);
+              return await fallbackFn();
+            }
+          }
+          if (hasDrive) {
+            return await fetchDriveBlobUrl(file);
+          }
+          if (hasR2) {
+            return await fetchR2PresignedUrl(file, download);
           }
           return file?.dataUrl || sessionFileUrls.value[file?.id] || null;
         }
@@ -5268,10 +5932,119 @@
           return docTree.body.innerHTML;
         }
 
+        function extractLegacyOfficeText(ab) {
+          const bytes = new Uint8Array(ab || 0);
+          if (bytes.length === 0) return '';
+          const asciiHead = new TextDecoder('latin1').decode(bytes.subarray(0, 64)).trimStart();
+          if (asciiHead.startsWith('{\\rtf')) {
+            const fullRtf = new TextDecoder('latin1').decode(bytes);
+            return fullRtf
+              .replace(/\\par[d]?/g, '\n')
+              .replace(/\\tab/g, '\t')
+              .replace(/\\[a-z]+-?\d*\s?/gi, '')
+              .replace(/[{}]/g, '')
+              .replace(/\n{3,}/g, '\n\n')
+              .trim()
+              .slice(0, 30000);
+          }
+          if (/^<(?:!doctype|html)/i.test(asciiHead)) {
+            const docTree = new DOMParser().parseFromString(new TextDecoder('utf-8').decode(bytes), 'text/html');
+            return (docTree.body?.textContent || '').replace(/\s+\n/g, '\n').trim().slice(0, 30000);
+          }
+          const lines = [];
+          const seen = new Set();
+          let run = [];
+          for (let i = 0; i + 1 < bytes.length; i += 2) {
+            const code = bytes[i] | (bytes[i + 1] << 8);
+            const isPrintable =
+              (code >= 0x20 && code <= 0x7e) ||
+              (code >= 0x00c0 && code <= 0x024f) ||
+              (code >= 0x0600 && code <= 0x06ff) ||
+              code === 0x0a ||
+              code === 0x0d;
+            if (isPrintable) {
+              run.push(code === 0x0d ? 0x0a : code);
+            } else {
+              if (run.length >= 6) {
+                const s = String.fromCharCode(...run).replace(/[\x00-\x09\x0b-\x1f]/g, ' ').trim();
+                if (s.length >= 5 && /[a-zA-Z\u00C0-\u024F\u0600-\u06FF]/.test(s) && !seen.has(s)) {
+                  seen.add(s);
+                  lines.push(s);
+                }
+              }
+              run = [];
+            }
+          }
+          if (lines.length < 3) {
+            let asciiRun = [];
+            for (let i = 0; i < bytes.length; i++) {
+              const b = bytes[i];
+              if ((b >= 0x20 && b <= 0x7e) || b === 0x0a) {
+                asciiRun.push(b);
+              } else {
+                if (asciiRun.length >= 8) {
+                  const s = String.fromCharCode(...asciiRun).trim();
+                  if (!/^(Root Entry|PowerPoint Document|WordDocument|SummaryInformation)/i.test(s) && !seen.has(s)) {
+                    seen.add(s);
+                    lines.push(s);
+                  }
+                }
+                asciiRun = [];
+              }
+            }
+          }
+          return lines.join('\n').slice(0, 30000);
+        }
+
+        let activePdfDoc = null;
+        async function renderPdfPageRange(startPage, endPage) {
+          if (!activePdfDoc) return;
+          const cap = Math.min(endPage, activePdfDoc.numPages);
+          const scale = Math.min(2, (typeof window !== 'undefined' ? window.devicePixelRatio : 1.5) || 1.5);
+          for (let pageNum = startPage; pageNum <= cap; pageNum++) {
+            const page = await activePdfDoc.getPage(pageNum);
+            const viewport = page.getViewport({ scale });
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.floor(viewport.width));
+            canvas.height = Math.max(1, Math.floor(viewport.height));
+            const ctx = canvas.getContext('2d');
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            const blobUrl = await new Promise((resolve) => {
+              canvas.toBlob((blob) => {
+                resolve(blob ? registerViewerBlobUrl(URL.createObjectURL(blob)) : canvas.toDataURL('image/png'));
+              }, 'image/jpeg', 0.9);
+            });
+            viewerModal.value.pdfPages.push({ pageNum, src: blobUrl });
+            viewerModal.value.pdfLoadedPages = pageNum;
+          }
+        }
+
+        async function loadMorePdfPages() {
+          if (!activePdfDoc || viewerModal.value.pdfLoadingMore) return;
+          viewerModal.value.pdfLoadingMore = true;
+          try {
+            const nextStart = viewerModal.value.pdfLoadedPages + 1;
+            await renderPdfPageRange(nextStart, nextStart + 11);
+          } finally {
+            viewerModal.value.pdfLoadingMore = false;
+          }
+        }
+
         function closeViewerModal() {
           if (viewerModal.value.blobObjectUrl) {
-            URL.revokeObjectURL(viewerModal.value.blobObjectUrl);
+            try { URL.revokeObjectURL(viewerModal.value.blobObjectUrl); } catch {}
           }
+          if (Array.isArray(viewerModal.value.blobUrls)) {
+            viewerModal.value.blobUrls.forEach((u) => {
+              if (u && u.startsWith('blob:')) {
+                try { URL.revokeObjectURL(u); } catch {}
+              }
+            });
+          }
+          if (activePdfDoc && typeof activePdfDoc.destroy === 'function') {
+            try { activePdfDoc.destroy(); } catch {}
+          }
+          activePdfDoc = null;
           viewerModal.value = {
             open: false,
             loading: false,
@@ -5281,6 +6054,13 @@
             type: '',
             mediaUrl: '',
             blobObjectUrl: '',
+            blobUrls: [],
+            pdfPages: [],
+            pdfTotalPages: 0,
+            pdfLoadedPages: 0,
+            pdfLoadingMore: false,
+            textContent: '',
+            legacyNotice: '',
             htmlContent: '',
             sheets: [],
             activeSheetIdx: 0,
@@ -5301,11 +6081,6 @@
           }
 
           const ext = String(file.ext || '').toLowerCase();
-          if (ext === 'doc' || ext === 'ppt') {
-            viewerModal.value.type = 'unsupported';
-            return;
-          }
-
           viewerModal.value.loading = true;
           try {
             const url = await resolveFileUrl(file, false);
@@ -5320,24 +6095,41 @@
               return;
             }
 
+            if (file.kind === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+              viewerModal.value.type = 'image';
+              viewerModal.value.mediaUrl = url;
+              return;
+            }
+
             const resp = await fetch(url);
             if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
             const ab = await resp.arrayBuffer();
 
             if (file.kind === 'pdf' || ext === 'pdf') {
-              const blobUrl = URL.createObjectURL(new Blob([ab], { type: 'application/pdf' }));
-              viewerModal.value.blobObjectUrl = blobUrl;
+              const blobUrl = registerViewerBlobUrl(URL.createObjectURL(new Blob([ab], { type: 'application/pdf' })));
               viewerModal.value.mediaUrl = blobUrl;
+              if (window.pdfjsLib) {
+                try {
+                  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+                  activePdfDoc = await window.pdfjsLib.getDocument({ data: new Uint8Array(ab) }).promise;
+                  viewerModal.value.pdfTotalPages = activePdfDoc.numPages || 0;
+                  viewerModal.value.pdfPages = [];
+                  await renderPdfPageRange(1, 12);
+                } catch (pdfErr) {
+                  console.warn('PDF.js fallback to iframe:', pdfErr);
+                  viewerModal.value.pdfPages = [];
+                }
+              }
               viewerModal.value.type = 'pdf';
             } else if (ext === 'docx' && window.mammoth) {
               const result = await window.mammoth.convertToHtml({ arrayBuffer: ab });
               viewerModal.value.htmlContent = sanitizeHtmlFragment(result.value || '');
               viewerModal.value.type = 'docx';
-            } else if ((ext === 'xls' || ext === 'xlsx') && window.XLSX) {
+            } else if (['xls', 'xlsx', 'csv', 'ods'].includes(ext) && window.XLSX) {
               const wb = window.XLSX.read(new Uint8Array(ab), { type: 'array' });
               viewerModal.value.sheets = wb.SheetNames.map(name => ({
                 name,
-                rows: window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }).slice(0, 200),
+                rows: window.XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' }).slice(0, 500),
               }));
               viewerModal.value.activeSheetIdx = 0;
               viewerModal.value.type = 'excel';
@@ -5347,6 +6139,18 @@
                 .filter(p => /^ppt\/slides\/slide\d+\.xml$/i.test(p))
                 .sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
               const xmlParser = new DOMParser();
+              const mediaUrlCache = {};
+              const getMediaUrl = async (mediaPath) => {
+                if (mediaUrlCache[mediaPath]) return mediaUrlCache[mediaPath];
+                const entry = zip.files[mediaPath];
+                if (!entry) return '';
+                const extMedia = mediaPath.split('.').pop().toLowerCase();
+                const mimeMedia = extMedia === 'png' ? 'image/png' : extMedia === 'gif' ? 'image/gif' : extMedia === 'webp' ? 'image/webp' : 'image/jpeg';
+                const mediaAb = await entry.async('arraybuffer');
+                const mUrl = registerViewerBlobUrl(URL.createObjectURL(new Blob([mediaAb], { type: mimeMedia })));
+                mediaUrlCache[mediaPath] = mUrl;
+                return mUrl;
+              };
               const slides = [];
               for (const sPath of slideNames) {
                 const xml = await zip.files[sPath].async('string');
@@ -5360,10 +6164,39 @@
                   const rawText = Array.from(docXml.getElementsByTagName('a:t')).map(n => n.textContent || '').join(' ').trim();
                   if (rawText) lines.push(rawText);
                 }
-                slides.push({ num: Number(sPath.match(/\d+/)[0]), lines });
+                const slideFile = sPath.split('/').pop();
+                const relsPath = `ppt/slides/_rels/${slideFile}.rels`;
+                const images = [];
+                if (zip.files[relsPath]) {
+                  const relXmlStr = await zip.files[relsPath].async('string');
+                  const relDoc = xmlParser.parseFromString(relXmlStr, 'application/xml');
+                  const relEls = Array.from(relDoc.getElementsByTagName('Relationship'));
+                  for (const rel of relEls) {
+                    const target = rel.getAttribute('Target') || '';
+                    if (/media\//i.test(target) && /\.(png|jpe?g|gif|webp)$/i.test(target)) {
+                      const norm = target.replace(/^\.\.\//, 'ppt/');
+                      const imgUrl = await getMediaUrl(norm);
+                      if (imgUrl) images.push(imgUrl);
+                    }
+                  }
+                }
+                slides.push({ num: Number(sPath.match(/\d+/)[0]), lines, images });
               }
               viewerModal.value.slides = slides;
               viewerModal.value.type = 'pptx';
+            } else if (ext === 'doc' || ext === 'ppt') {
+              const extracted = extractLegacyOfficeText(ab);
+              if (extracted) {
+                viewerModal.value.legacyNotice = t('viewerLegacyTextNotice');
+                viewerModal.value.textContent = extracted;
+                viewerModal.value.type = 'text';
+              } else {
+                viewerModal.value.type = 'unsupported';
+              }
+            } else if (ext === 'txt' || ext === 'md' || file.kind === 'text') {
+              viewerModal.value.legacyNotice = '';
+              viewerModal.value.textContent = new TextDecoder('utf-8').decode(ab).slice(0, 60000);
+              viewerModal.value.type = 'text';
             } else {
               viewerModal.value.type = 'unsupported';
             }
@@ -5399,12 +6232,23 @@
           }
         }
 
+        function confirmRemoveFile(file) {
+          if (!file) return;
+          deleteModal.value = {
+            open: true,
+            title: t('deleteConfirmTitle'),
+            message: t('deleteFileConfirmBody', { name: file.name }),
+            onConfirm: () => removeFile(file),
+          };
+        }
+
         async function removeFile(file) {
           const targetNode = getActiveFileTarget();
           if (!targetNode || !file) return;
           if (file.r2Key) {
-            await deleteR2Items([{ r2Key: file.r2Key, storage: file.storage || 'r2_shared' }]);
-          } else if (file.driveFileId) {
+            await deleteR2Items([{ r2Key: file.r2Key, storage: file.r2Storage || (file.storage === 'r2_byo' ? 'r2_byo' : 'r2_shared') }]);
+          }
+          if (file.driveFileId) {
             await deleteDriveFiles([file.driveFileId]);
           }
           const freshNode = nodes.value.find(n => n.id === targetNode.id) || targetNode;
@@ -5454,8 +6298,11 @@
           }
           if (ext === 'pdf') return 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300';
           if (ext === 'doc' || ext === 'docx') return 'bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300';
-          if (ext === 'xls' || ext === 'xlsx') return 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300';
+          if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300';
           if (ext === 'ppt' || ext === 'pptx') return 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300';
+          if (kind === 'image' || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) {
+            return 'bg-cyan-100 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300';
+          }
           return 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300';
         }
 
@@ -5475,7 +6322,15 @@
           if (f.includes('lettr') || f.includes('lang') || f.includes('lit') || f.includes('آداب') || f.includes('لغ')) {
             return 'bg-violet-50 dark:bg-violet-950/60 text-violet-700 dark:text-violet-300 border border-violet-200/70 dark:border-violet-800';
           }
-          return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700';
+          const palette = [
+            'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800',
+            'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200/70 dark:border-amber-800',
+            'bg-cyan-50 dark:bg-cyan-950/60 text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-800',
+            'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200/70 dark:border-rose-800',
+          ];
+          let hash = 0;
+          for (let i = 0; i < f.length; i++) hash = (hash * 31 + f.charCodeAt(i)) >>> 0;
+          return f ? palette[hash % palette.length] : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-slate-700';
         }
 
         function getStatusLabel(status) {
@@ -5529,6 +6384,7 @@
           if (unsubClasses) { unsubClasses(); unsubClasses = null; }
           if (unsubNodes) { unsubNodes(); unsubNodes = null; }
           if (unsubProgress) { unsubProgress(); unsubProgress = null; }
+          if (unsubTags) { unsubTags(); unsubTags = null; }
         }
 
         function clearAccessListeners() {
@@ -5557,6 +6413,12 @@
           classes.value = [];
           nodes.value = [];
           progressMap.value = {};
+          userTags.value = [];
+          tagsSeededOnce = false;
+          tagDraft.value = '';
+          editingTagId.value = null;
+          editingTagName.value = '';
+          storageStrategy.value = 'separate';
           activeClassId.value = null;
           currentFolderId.value = null;
           selectedSeanceId.value = null;
@@ -5596,9 +6458,7 @@
             const cred = GoogleAuthProvider.credentialFromResult(res);
             if (cred?.accessToken && res?.user?.uid) {
               storeDriveSessionToken(res.user.uid, cred.accessToken, 3500);
-              if (!PPTCore.isAdminUser(res.user)) {
-                initDriveWorkspace(res.user.uid, cred.accessToken);
-              }
+              initDriveWorkspace(res.user.uid, cred.accessToken);
             }
           } catch (err) {
             authError.value = PPTCore.formatAuthError(err, uiLang.value);
@@ -5867,6 +6727,43 @@
               isLoading.value = false;
             }
           );
+
+          unsubTags = onSnapshot(
+            collection(db, 'users', uid, 'tags'),
+            async (snap) => {
+              const docs = snap.docs.map(d => d.data());
+              const hasMeta = docs.some(d => d.kind === 'meta' || d.id === '_meta');
+              userTags.value = docs
+                .filter(d => d.kind !== 'meta' && d.id !== '_meta' && d.name)
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+              if (!snap.metadata?.fromCache && !hasMeta && snap.empty && !tagsSeededOnce) {
+                tagsSeededOnce = true;
+                try {
+                  const baseTime = Date.now();
+                  await setDoc(doc(db, 'users', uid, 'tags', '_meta'), {
+                    id: '_meta',
+                    name: '',
+                    kind: 'meta',
+                    createdAt: baseTime,
+                  });
+                  const defaults = [t('filiereSci'), t('filiereLit'), t('filiereLang'), t('filiereMgmt')];
+                  for (let i = 0; i < defaults.length; i++) {
+                    const tgId = `tag_init_${i}_${baseTime}`;
+                    await setDoc(doc(db, 'users', uid, 'tags', tgId), {
+                      id: tgId,
+                      name: defaults[i],
+                      kind: 'tag',
+                      createdAt: baseTime + i + 1,
+                    });
+                  }
+                } catch (seedErr) {
+                  console.warn('Tag starter seed skipped:', seedErr);
+                }
+              }
+            },
+            (err) => console.error('Tags snapshot error:', err)
+          );
         }
 
         function startAdminWatchers() {
@@ -5923,18 +6820,21 @@
         function activateAuthenticatedWorkspace(user) {
           if (activeSessionUid === user.uid) return;
           activeSessionUid = user.uid;
-          clientStorageProvider.value = readStoragePref(user.uid);
+          const adminFlag = PPTCore.isAdminUser(user);
+          clientStorageProvider.value = readStoragePref(user.uid, adminFlag);
+          storageStrategy.value = readStorageStrategy(user.uid);
           const hasDriveSession = restoreDriveSessionToken(user.uid);
           attachUserDataListeners(user.uid);
           loadCfConfig();
-          if (PPTCore.isAdminUser(user)) {
+          if (hasDriveSession) {
+            initDriveWorkspace(user.uid, gdriveState.value.accessToken);
+          }
+          if (adminFlag) {
             startAdminWatchers();
             watchAppSettings();
+            loadCfUsage();
           } else {
             clearAdminListeners();
-            if (hasDriveSession) {
-              initDriveWorkspace(user.uid, gdriveState.value.accessToken);
-            }
           }
         }
 
@@ -6072,6 +6972,12 @@
             },
             clearCache: clearAccessCache,
           });
+          try {
+            const tagSnap = await getDocs(collection(db, 'users', uid, 'tags'));
+            if (!tagSnap.empty) {
+              await Promise.all(tagSnap.docs.map(d => deleteDoc(d.ref)));
+            }
+          } catch (_) {}
         }
 
         function confirmDeleteTeacher(req) {
@@ -6278,6 +7184,7 @@
           syncStatus,
           classes,
           nodes,
+          userTags,
           breadcrumbs,
           currentChildren,
           isItemNode,
@@ -6288,19 +7195,27 @@
           nodeModal,
           classModal,
           deleteModal,
+          tagDraft,
+          editingTagId,
+          editingTagName,
           settingsModal,
           adminSettingsDraft,
           cfStatus,
           cfUsage,
           cfUsagePercent,
           clientStorageProvider,
+          storageStrategy,
           clientHasR2Access,
+          r2ActiveForUser,
+          hasBothStoragesActivated,
+          isDualUploadMode,
           navShowsCloudflare,
           gdriveState,
           gdriveUsagePercent,
           cfModal,
           videoModal,
           viewerModal,
+          loadMorePdfPages,
           uiLang,
           uiTheme,
           t,
@@ -6312,6 +7227,14 @@
           filiereSuggestions,
           sessionFileUrls,
           getInitials,
+          getLinkedClasses,
+          activeLinkedClasses,
+          getClassSeances,
+          toggleLinkedClassSelection,
+          addUserTag,
+          startEditTag,
+          saveEditedTag,
+          confirmDeleteTag,
           signInWithGoogle,
           submitEmailAuth,
           sendPasswordReset,
@@ -6337,12 +7260,16 @@
           loadCfUsage,
           toggleSharedStorageLive,
           toggleRegistrationDisabledLive,
-          selectClientStorageProvider,
+          switchStorageModalTab,
+          setStorageStrategyMode,
+          selectDefaultUploadService,
           refreshGoogleDriveStatus,
           connectGoogleDrive,
+          confirmDisconnectGoogleDrive,
           disconnectGoogleDrive,
           openCfModal,
           saveCfConfig,
+          confirmDeleteCfConfig,
           deleteCfConfig,
           triggerMultiFilePicker,
           openVideoModal,
@@ -6367,6 +7294,7 @@
           saveSeanceNote,
           handleFileUpload,
           downloadFile,
+          confirmRemoveFile,
           removeFile,
           formatDate,
           formatFileSize,

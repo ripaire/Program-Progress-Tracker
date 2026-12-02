@@ -136,7 +136,10 @@ test('collectDescendantR2Items recursively extracts R2 keys and storage origin f
     {
       id: 's2',
       parentId: 'p1',
-      files: [{ id: 'f4', r2Key: 'users/u1/files/f4_b.mp4', storage: 'r2_byo' }],
+      files: [
+        { id: 'f4', r2Key: 'users/u1/files/f4_b.mp4', storage: 'r2_byo' },
+        { id: 'f6', r2Key: 'users/u1/files/f6_d.pdf', storage: 'dual', r2Storage: 'r2_byo', driveFileId: 'drv_1' },
+      ],
     },
     { id: 'other', parentId: null, files: [{ id: 'f5', r2Key: 'users/u1/files/f5_c.pdf', storage: 'r2_shared' }] },
   ];
@@ -145,6 +148,7 @@ test('collectDescendantR2Items recursively extracts R2 keys and storage origin f
   assert.deepEqual(items, [
     { r2Key: 'users/u1/files/f1_a.pdf', storage: 'r2_shared' },
     { r2Key: 'users/u1/files/f4_b.mp4', storage: 'r2_byo' },
+    { r2Key: 'users/u1/files/f6_d.pdf', storage: 'r2_byo' },
   ]);
 });
 

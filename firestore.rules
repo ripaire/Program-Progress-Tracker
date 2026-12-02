@@ -42,20 +42,30 @@ rules_version = '2';
 //
 // Collection path: users/{uid}/classes
 // Document ID: {classId}
-// Fields (all 4 required on create and update; no extra fields allowed):
+// Fields (4 required on create and update; 1 optional allowed; no extra fields):
 //   - id: string (required, == classId wildcard, size 1..128) - Class document identifier
 //   - name: string (required, size 1..120) - Class display name
 //   - filiere: string (required key, empty string allowed, size 0..80) - Academic track / filière
+//   - curriculumId: string (optional, empty string allowed, size 0..128) - Optional linked track/tag ID
 //   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
 //
 // Collection path: users/{uid}/nodes
 // Document ID: {nodeId} (Folder, Lesson, or legacy Trimestre, Projet, Séquence, Séance)
-// Fields (all 6 required on create and update; no extra fields allowed):
+// Fields (6 required on create and update; 1 optional allowed; no extra fields):
 //   - id: string (required, == nodeId wildcard, size 1..128) - Node document identifier
 //   - parentId: null or string (required key, null or string size 1..128) - Parent node ID
 //   - type: string (required, in ['folder', 'lesson', 'trimestre', 'projet', 'sequence', 'seance']) - Node kind (free-form folder, trackable lesson, or legacy curriculum level)
 //   - title: string (required, size 1..200) - Node title
 //   - files: list (required, size <= 25) - Shared pedagogical file attachments metadata/dataUrls
+//   - curriculumId: null or string (optional, null or string size 0..128) - Optional linked track/tag ID
+//   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
+//
+// Collection path: users/{uid}/tags
+// Document ID: {tagId} (Track / level tag or optional meta marker)
+// Fields (3 required on create and update; 1 optional allowed; no extra fields):
+//   - id: string (required, == tagId wildcard, size 1..128) - Tag document identifier
+//   - name: string (required, size 0..80 when kind == 'meta', otherwise size 1..80) - Tag display name
+//   - kind: string (optional, in ['tag', 'meta']) - Tag document kind
 //   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
 //
 // Collection path: users/{uid}/progress
@@ -296,24 +306,32 @@ service cloud.firestore {
     }
 
     function isValidClassDoc(data, classId) {
-      let allowedFields = [
+      let requiredFields = [
         'id',
         'name',
         'filiere',
         'createdAt'
       ];
+      let allowedFields = [
+        'id',
+        'name',
+        'filiere',
+        'curriculumId',
+        'createdAt'
+      ];
 
       return hasOnlyAllowedFields(allowedFields) &&
-        hasRequiredFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
         validStringLength(data.id, 1, 128) &&
         data.id == classId &&
         validStringLength(data.name, 1, 120) &&
         validStringLength(data.filiere, 0, 80) &&
+        (!('curriculumId' in data) || validStringLength(data.curriculumId, 0, 128)) &&
         isNonNegativeInt(data.createdAt);
     }
 
     function isValidNodeDoc(data, nodeId) {
-      let allowedFields = [
+      let requiredFields = [
         'id',
         'parentId',
         'type',
@@ -321,9 +339,18 @@ service cloud.firestore {
         'files',
         'createdAt'
       ];
+      let allowedFields = [
+        'id',
+        'parentId',
+        'type',
+        'title',
+        'files',
+        'curriculumId',
+        'createdAt'
+      ];
 
       return hasOnlyAllowedFields(allowedFields) &&
-        hasRequiredFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
         validStringLength(data.id, 1, 128) &&
         data.id == nodeId &&
         (data.parentId == null || validStringLength(data.parentId, 1, 128)) &&
@@ -331,6 +358,29 @@ service cloud.firestore {
         data.type in ['folder', 'lesson', 'trimestre', 'projet', 'sequence', 'seance'] &&
         validStringLength(data.title, 1, 200) &&
         isValidList(data.files, 25) &&
+        (!('curriculumId' in data) || data.curriculumId == null || validStringLength(data.curriculumId, 0, 128)) &&
+        isNonNegativeInt(data.createdAt);
+    }
+
+    function isValidTagDoc(data, tagId) {
+      let requiredFields = [
+        'id',
+        'name',
+        'createdAt'
+      ];
+      let allowedFields = [
+        'id',
+        'name',
+        'kind',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(allowedFields) &&
+        hasRequiredFields(requiredFields) &&
+        validStringLength(data.id, 1, 128) &&
+        data.id == tagId &&
+        (!('kind' in data) || (data.kind is string && data.kind in ['tag', 'meta'])) &&
+        ((('kind' in data) && data.kind == 'meta') ? validStringLength(data.name, 0, 80) : validStringLength(data.name, 1, 80)) &&
         isNonNegativeInt(data.createdAt);
     }
 
@@ -451,6 +501,16 @@ service cloud.firestore {
         isValidProgressDoc(request.resource.data, progressId) &&
         request.resource.data.classId == resource.data.classId &&
         request.resource.data.seanceId == resource.data.seanceId;
+    }
+
+    // Per-user isolated track / level tags
+    match /users/{uid}/tags/{tagId} {
+      allow read, delete: if (isOwner(uid) && isApprovedUser()) || isAdmin();
+      allow create: if isOwner(uid) && isApprovedUser() && isValidTagDoc(request.resource.data, tagId);
+      allow update: if isOwner(uid) &&
+        isApprovedUser() &&
+        isValidTagDoc(request.resource.data, tagId) &&
+        request.resource.data.createdAt == resource.data.createdAt;
     }
 
     // Default deny all other paths
