@@ -266,25 +266,6 @@
             </div>
           </details>
 
-          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 text-center space-y-2">
-            <p class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">{{ t('contactAdminTitle') }}</p>
-            <div class="flex items-center justify-center gap-2 flex-wrap">
-              <a
-                v-for="s in adminSocialLinks"
-                :key="s.id"
-                :href="s.url"
-                target="_blank"
-                rel="noopener noreferrer"
-                :title="s.name"
-                class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center hover:scale-105 transition"
-              >
-                <svg class="w-4 h-4" :class="s.darkClass || ''" :style="s.color ? { color: s.color } : {}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path :d="s.path" />
-                </svg>
-              </a>
-            </div>
-          </div>
-
           <div class="flex items-center justify-center gap-1.5 pt-0.5 text-[11px] text-slate-400">
             <svg class="w-3.5 h-3.5 text-emerald-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
@@ -357,21 +338,6 @@
             {{ currentUser?.email }}
           </p>
           <p class="text-[10px] text-slate-400">{{ t('authPendingAuto') }}</p>
-          <div class="flex items-center justify-center gap-2 flex-wrap pt-1">
-            <a
-              v-for="s in adminSocialLinks"
-              :key="s.id"
-              :href="s.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              :title="s.name"
-              class="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center hover:scale-105 transition"
-            >
-              <svg class="w-4 h-4" :class="s.darkClass || ''" :style="s.color ? { color: s.color } : {}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path :d="s.path" />
-              </svg>
-            </a>
-          </div>
           <div class="grid grid-cols-2 gap-2 pt-1">
             <button
               type="button"
@@ -483,19 +449,28 @@
           <!-- Top-Right Icon Cluster: Cloudflare R2 + Admin + Settings + Profile -->
           <div class="flex items-center gap-1.5 shrink-0">
             <button
-              v-if="isAdmin || !appSettings.sharedStorageEnabled"
+              v-if="isAdmin || !appSettings.sharedStorageEnabled || clientHasR2Access"
               type="button"
               @click="openCfModal()"
-              :title="t('storageTooltip')"
-              class="relative w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/50 border border-orange-200/80 dark:border-orange-800/70 flex items-center justify-center transition active:scale-95"
+              :title="navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle')"
+              class="relative w-9 h-9 rounded-xl flex items-center justify-center transition active:scale-95"
+              :class="navShowsCloudflare ? 'bg-orange-50 dark:bg-orange-950/50 hover:bg-orange-100 dark:hover:bg-orange-900/50 border border-orange-200/80 dark:border-orange-800/70' : 'bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700'"
             >
-              <svg class="w-6 h-3.5" viewBox="0 0 64 28" fill="none" aria-hidden="true">
-                <path fill="#F38020" d="M42.6 21.8c.4-1.3.2-2.5-.5-3.4-.6-.8-1.6-1.3-2.8-1.4l-22.1-.3c-.3 0-.5-.2-.5-.5s.2-.5.5-.5l22.3-.3c2.7-.1 5.4-2.2 6.4-4.8l.9-2.6c.1-.2.1-.4 0-.6C45.2 2.9 40.1.2 33.7.2c-6.2 0-11.4 3.7-13.3 9-1.3-.9-2.9-1.4-4.6-1.2-3.1.3-5.5 2.7-5.8 5.8-.1.8 0 1.6.2 2.3C5.3 16.3 1.5 20.2 1.3 25c0 .6.1 1.2.2 1.8.1.4.4.7.8.7h38.5c.4 0 .8-.3.9-.7l.9-5z"/>
-                <path fill="#FAAE40" d="M49.9 11.8c-.3 0-.6 0-.9.1l-.8 2.9c-.4 1.2-.2 2.5.5 3.4.6.8 1.6 1.3 2.8 1.3l5.7.3c.3 0 .5.2.5.5s-.2.5-.5.5l-5.9.3c-2.7.1-5.1 2.1-6.1 4.8l-.5 1.3c-.1.2.1.3.3.3h17.4c.3 0 .6-.3.6-.7 0-8.3-5.8-15-13.1-15z"/>
+              <svg v-if="navShowsCloudflare" class="w-6 h-6" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M22.012 22.222c.197-.675.122-1.294-.206-1.754-.3-.422-.807-.666-1.416-.694l-11.545-.15c-.075 0-.14-.038-.178-.094s-.047-.13-.028-.206c.038-.113.15-.197.272-.206l11.648-.15c1.38-.066 2.88-1.182 3.404-2.55l.666-1.735a.38.38 0 0 0 .02-.225c-.75-3.395-3.78-5.927-7.4-5.927-3.34 0-6.17 2.157-7.184 5.15-.657-.488-1.5-.75-2.392-.666-1.604.16-2.9 1.444-3.048 3.048a3.58 3.58 0 0 0 .084 1.191A4.84 4.84 0 0 0 0 22.1c0 .234.02.47.047.703.02.113.113.197.225.197H21.58a.29.29 0 0 0 .272-.206l.16-.572z" fill="#f38020"/>
+                <path d="M25.688 14.803l-.32.01c-.075 0-.14.056-.17.13l-.45 1.566c-.197.675-.122 1.294.206 1.754.3.422.807.666 1.416.694l2.457.15c.075 0 .14.038.178.094s.047.14.028.206c-.038.113-.15.197-.272.206l-2.56.15c-1.388.066-2.88 1.182-3.404 2.55l-.188.478c-.038.094.028.188.13.188h8.797a.23.23 0 0 0 .225-.169A6.41 6.41 0 0 0 32 21.106a6.32 6.32 0 0 0-6.312-6.302" fill="#faae40"/>
+              </svg>
+              <svg v-else class="w-5 h-5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+                <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+                <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+                <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+                <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+                <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
               </svg>
               <span
                 class="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900"
-                :class="isAdmin ? (appSettings.sharedStorageEnabled ? 'bg-emerald-500' : 'bg-amber-500') : ((clientStorageProvider === 'gdrive' ? gdriveState.connected : cfStatus.configured) ? 'bg-emerald-500' : 'bg-amber-500')"
+                :class="isAdmin ? (appSettings.sharedStorageEnabled ? 'bg-emerald-500' : 'bg-amber-500') : ((navShowsCloudflare ? cfStatus.configured : gdriveState.connected) ? 'bg-emerald-500' : 'bg-amber-500')"
               ></span>
             </button>
 
@@ -1737,12 +1712,20 @@
         <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between gap-2">
             <div class="flex items-center gap-2 min-w-0">
-              <svg class="w-7 h-3.5 shrink-0" viewBox="0 0 64 28" fill="none" aria-hidden="true">
-                <path fill="#F38020" d="M42.6 21.8c.4-1.3.2-2.5-.5-3.4-.6-.8-1.6-1.3-2.8-1.4l-22.1-.3c-.3 0-.5-.2-.5-.5s.2-.5.5-.5l22.3-.3c2.7-.1 5.4-2.2 6.4-4.8l.9-2.6c.1-.2.1-.4 0-.6C45.2 2.9 40.1.2 33.7.2c-6.2 0-11.4 3.7-13.3 9-1.3-.9-2.9-1.4-4.6-1.2-3.1.3-5.5 2.7-5.8 5.8-.1.8 0 1.6.2 2.3C5.3 16.3 1.5 20.2 1.3 25c0 .6.1 1.2.2 1.8.1.4.4.7.8.7h38.5c.4 0 .8-.3.9-.7l.9-5z"/>
-                <path fill="#FAAE40" d="M49.9 11.8c-.3 0-.6 0-.9.1l-.8 2.9c-.4 1.2-.2 2.5.5 3.4.6.8 1.6 1.3 2.8 1.3l5.7.3c.3 0 .5.2.5.5s-.2.5-.5.5l-5.9.3c-2.7.1-5.1 2.1-6.1 4.8l-.5 1.3c-.1.2.1.3.3.3h17.4c.3 0 .6-.3.6-.7 0-8.3-5.8-15-13.1-15z"/>
+              <svg v-if="navShowsCloudflare" class="w-7 h-7 shrink-0" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="M22.012 22.222c.197-.675.122-1.294-.206-1.754-.3-.422-.807-.666-1.416-.694l-11.545-.15c-.075 0-.14-.038-.178-.094s-.047-.13-.028-.206c.038-.113.15-.197.272-.206l11.648-.15c1.38-.066 2.88-1.182 3.404-2.55l.666-1.735a.38.38 0 0 0 .02-.225c-.75-3.395-3.78-5.927-7.4-5.927-3.34 0-6.17 2.157-7.184 5.15-.657-.488-1.5-.75-2.392-.666-1.604.16-2.9 1.444-3.048 3.048a3.58 3.58 0 0 0 .084 1.191A4.84 4.84 0 0 0 0 22.1c0 .234.02.47.047.703.02.113.113.197.225.197H21.58a.29.29 0 0 0 .272-.206l.16-.572z" fill="#f38020"/>
+                <path d="M25.688 14.803l-.32.01c-.075 0-.14.056-.17.13l-.45 1.566c-.197.675-.122 1.294.206 1.754.3.422.807.666 1.416.694l2.457.15c.075 0 .14.038.178.094s.047.14.028.206c-.038.113-.15.197-.272.206l-2.56.15c-1.388.066-2.88 1.182-3.404 2.55l-.188.478c-.038.094.028.188.13.188h8.797a.23.23 0 0 0 .225-.169A6.41 6.41 0 0 0 32 21.106a6.32 6.32 0 0 0-6.312-6.302" fill="#faae40"/>
+              </svg>
+              <svg v-else class="w-6 h-6 shrink-0" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+                <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+                <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+                <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+                <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+                <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
               </svg>
               <h3 class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
-                {{ t('storageTooltip') }}
+                {{ navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle') }}
               </h3>
             </div>
             <button type="button" @click="cfModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0">
@@ -1815,9 +1798,9 @@
             </div>
           </template>
 
-          <!-- CLIENT VIEW: Google Drive OR Cloudflare R2 BYO -->
+          <!-- CLIENT VIEW: Google Drive (default) OR Cloudflare R2 BYO (when Admin enabled) -->
           <template v-else>
-            <div class="flex border-b border-slate-200 dark:border-slate-800 gap-4">
+            <div v-if="clientHasR2Access" class="flex border-b border-slate-200 dark:border-slate-800 gap-4">
               <button
                 type="button"
                 @click="selectClientStorageProvider('gdrive')"
@@ -1837,16 +1820,16 @@
             </div>
 
             <!-- Client Google Drive Panel -->
-            <div v-if="clientStorageProvider === 'gdrive'" class="space-y-3">
+            <div v-if="!clientHasR2Access || clientStorageProvider === 'gdrive'" class="space-y-3">
               <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                 {{ t('gdriveIntro') }}
               </p>
 
               <p
                 class="py-2 border-y border-slate-100 dark:border-slate-800 text-xs font-semibold"
-                :class="gdriveState.connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
+                :class="gdriveState.error ? 'text-rose-600 dark:text-rose-400' : gdriveState.connected ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
               >
-                {{ gdriveState.connected ? t('gdriveConnectedMsg') : t('gdriveNotConnectedMsg') }}
+                {{ gdriveState.error || (gdriveState.connected ? t('gdriveConnectedMsg') : t('gdriveNotConnectedMsg')) }}
               </p>
 
               <div v-if="gdriveState.connected && gdriveState.limitBytes > 0" class="space-y-1.5">
@@ -1861,16 +1844,27 @@
                   ></div>
                 </div>
               </div>
+              <div v-else-if="gdriveState.connected && !gdriveState.error" class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                <span>{{ t('gdriveUsageLabel') }}</span>
+                <span class="tabular-nums">{{ formatStorageBytes(gdriveState.usedBytes) }}</span>
+              </div>
 
               <button
                 type="button"
-                @click="connectGoogleDrive()"
-                :disabled="cfModal.saving"
+                @click="gdriveState.connected ? refreshGoogleDriveStatus() : connectGoogleDrive()"
+                :disabled="cfModal.saving || gdriveState.loading"
                 class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold transition flex items-center justify-center gap-2"
               >
-                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M7.71 3.5L1.15 15l3.43 6l6.55-11.5L7.71 3.5zm8.58 0H9.42l6.57 11.5h6.86L16.29 3.5zm-3.43 12.5H6.15L2.72 22h13.71l3.43-6h-7z"/>
-                </svg>
+                <span class="w-5 h-5 rounded-md bg-white flex items-center justify-center shrink-0">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 87.3 78" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+                    <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+                    <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+                    <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+                    <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+                    <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+                  </svg>
+                </span>
                 <span>{{ gdriveState.connected ? t('gdriveRefreshBtn') : t('gdriveConnectBtn') }}</span>
               </button>
 
@@ -2291,6 +2285,20 @@
                   class="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold transition"
                 >
                   {{ t('adminReject') }}
+                </button>
+                <button
+                  type="button"
+                  @click="toggleTeacherR2Access(req)"
+                  class="px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold transition flex items-center gap-1.5"
+                  :class="req.r2Enabled
+                    ? 'bg-orange-50 dark:bg-orange-950/50 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-900/50'
+                    : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-700'"
+                >
+                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                    <path d="M22.012 22.222c.197-.675.122-1.294-.206-1.754-.3-.422-.807-.666-1.416-.694l-11.545-.15c-.075 0-.14-.038-.178-.094s-.047-.13-.028-.206c.038-.113.15-.197.272-.206l11.648-.15c1.38-.066 2.88-1.182 3.404-2.55l.666-1.735a.38.38 0 0 0 .02-.225c-.75-3.395-3.78-5.927-7.4-5.927-3.34 0-6.17 2.157-7.184 5.15-.657-.488-1.5-.75-2.392-.666-1.604.16-2.9 1.444-3.048 3.048a3.58 3.58 0 0 0 .084 1.191A4.84 4.84 0 0 0 0 22.1c0 .234.02.47.047.703.02.113.113.197.225.197H21.58a.29.29 0 0 0 .272-.206l.16-.572z" fill="#f38020"/>
+                    <path d="M25.688 14.803l-.32.01c-.075 0-.14.056-.17.13l-.45 1.566c-.197.675-.122 1.294.206 1.754.3.422.807.666 1.416.694l2.457.15c.075 0 .14.038.178.094s.047.14.028.206c-.038.113-.15.197-.272.206l-2.56.15c-1.388.066-2.88 1.182-3.404 2.55l-.188.478c-.038.094.028.188.13.188h8.797a.23.23 0 0 0 .225-.169A6.41 6.41 0 0 0 32 21.106a6.32 6.32 0 0 0-6.312-6.302" fill="#faae40"/>
+                  </svg>
+                  <span>{{ req.r2Enabled ? t('adminR2On') : t('adminR2Off') }}</span>
                 </button>
                 <button
                   type="button"
@@ -2837,6 +2845,12 @@
           fetchingVideoInfo: 'Récupération du titre et de la miniature...',
           videoPreviewReady: 'Aperçu prêt',
           gdriveIntro: 'Utilisez votre propre Google Drive : un dossier « Program Progress Tracker » sera créé automatiquement.',
+          gdriveTitle: 'Stockage Google Drive',
+          gdriveUsageLabel: 'Espace Google Drive utilisé',
+          gdriveApiDisabledError: 'L\'API Google Drive n\'est pas encore activée sur ce projet Google Cloud. Contactez l\'administrateur.',
+          adminR2On: 'Cloudflare R2 : Activé',
+          adminR2Off: 'Cloudflare R2 : Désactivé',
+          toastR2Updated: 'Accès Cloudflare R2 mis à jour.',
           gdriveConnectedMsg: 'Google Drive connecté · Dossier « Program Progress Tracker » prêt.',
           gdriveNotConnectedMsg: 'Google Drive non connecté dans cette session.',
           gdriveConnectBtn: 'Connecter mon Google Drive',
@@ -3094,6 +3108,12 @@
           fetchingVideoInfo: 'Fetching video title and thumbnail...',
           videoPreviewReady: 'Preview ready',
           gdriveIntro: 'Use your Google account storage: a "Program Progress Tracker" folder is created automatically in your Google Drive.',
+          gdriveTitle: 'Google Drive Storage',
+          gdriveUsageLabel: 'Google Drive storage used',
+          gdriveApiDisabledError: 'Google Drive API is not enabled on this Google Cloud project yet. Please ask the administrator.',
+          adminR2On: 'Cloudflare R2: Enabled',
+          adminR2Off: 'Cloudflare R2: Disabled',
+          toastR2Updated: 'Cloudflare R2 access updated.',
           gdriveConnectedMsg: 'Google Drive connected · "Program Progress Tracker" folder ready.',
           gdriveNotConnectedMsg: 'Google Drive is not connected for this session.',
           gdriveConnectBtn: 'Connect my Google Drive',
@@ -3351,6 +3371,12 @@
           fetchingVideoInfo: 'جارٍ جلب اسم الفيديو والصورة المصغّرة...',
           videoPreviewReady: 'المعاينة جاهزة',
           gdriveIntro: 'استخدم مساحة حسابك على Google Drive: سيتم إنشاء مجلد «Program Progress Tracker» تلقائياً لحفظ ملفاتك.',
+          gdriveTitle: 'تخزين Google Drive',
+          gdriveUsageLabel: 'المساحة المستخدمة في Google Drive',
+          gdriveApiDisabledError: 'واجهة Google Drive API غير مفعّلة بعد في مشروع Google Cloud. يرجى التواصل مع المسؤول.',
+          adminR2On: 'Cloudflare R2: مفعّل',
+          adminR2Off: 'Cloudflare R2: معطّل',
+          toastR2Updated: 'تم تحديث صلاحية Cloudflare R2.',
           gdriveConnectedMsg: 'تم ربط Google Drive · مجلد «Program Progress Tracker» جاهز.',
           gdriveNotConnectedMsg: 'Google Drive غير مربوط في هذه الجلسة.',
           gdriveConnectBtn: 'ربط Google Drive الخاص بي',
@@ -3667,6 +3693,7 @@
       getAuth,
       GoogleAuthProvider,
       signInWithPopup,
+      linkWithPopup,
       reauthenticateWithPopup,
       signInWithEmailAndPassword,
       createUserWithEmailAndPassword,
@@ -3804,7 +3831,7 @@
           return Math.min(100, Math.round(((cfUsage.value.usedBytes || 0) / quota) * 1000) / 10);
         });
         const clientStorageProvider = ref('gdrive');
-        const gdriveState = ref({ connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false });
+        const gdriveState = ref({ connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false, error: '' });
         const gdriveUsagePercent = computed(() => {
           if (!gdriveState.value.limitBytes) return 0;
           return Math.min(100, Math.round((gdriveState.value.usedBytes / gdriveState.value.limitBytes) * 1000) / 10);
@@ -3893,6 +3920,13 @@
         let unsubAdminBanned = null;
 
         const isAdmin = computed(() => PPTCore.isAdminUser(currentUser.value));
+        const clientHasR2Access = computed(() => isAdmin.value || Boolean(currentAccessRecord.value?.r2Enabled));
+        const navShowsCloudflare = computed(() => isAdmin.value || (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo'));
+        watch(clientHasR2Access, (allowed) => {
+          if (!allowed && clientStorageProvider.value === 'r2_byo') {
+            clientStorageProvider.value = 'gdrive';
+          }
+        });
         function isAdminRequestRow(req) {
           return Boolean(
             req &&
@@ -4206,12 +4240,16 @@
           if (isAdmin.value) {
             await loadCfUsage();
           } else {
-            await loadCfConfig();
-            cfModal.value.accountId = cfStatus.value.accountId || '';
-            cfModal.value.bucketName = cfStatus.value.bucketName || '';
-            if (clientStorageProvider.value === 'gdrive' && gdriveState.value.accessToken) {
-              await loadGdriveQuota();
-            } else if (clientStorageProvider.value === 'r2_byo' && cfStatus.value.configured) {
+            if (!clientHasR2Access.value) {
+              clientStorageProvider.value = 'gdrive';
+            } else {
+              await loadCfConfig();
+              cfModal.value.accountId = cfStatus.value.accountId || '';
+              cfModal.value.bucketName = cfStatus.value.bucketName || '';
+            }
+            if ((!clientHasR2Access.value || clientStorageProvider.value === 'gdrive') && gdriveState.value.accessToken) {
+              await initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
+            } else if (clientHasR2Access.value && clientStorageProvider.value === 'r2_byo' && cfStatus.value.configured) {
               await loadCfUsage();
             }
           }
@@ -4276,13 +4314,39 @@
           } catch {}
         }
 
+        function formatDriveApiError(errJson, status) {
+          const msg = String(errJson?.error?.message || '');
+          const reason = String(errJson?.error?.errors?.[0]?.reason || '');
+          if (/has not been used in project|service has been disabled/i.test(msg) || reason === 'accessNotConfigured') {
+            return t('gdriveApiDisabledError');
+          }
+          return msg || `Google Drive HTTP ${status}`;
+        }
+
+        function readCachedDriveFolderId(uid) {
+          try {
+            return uid ? (localStorage.getItem(`ppt_gdrive_folder_${uid}`) || '') : '';
+          } catch {
+            return '';
+          }
+        }
+
+        function saveCachedDriveFolderId(uid, folderId) {
+          try {
+            if (uid && folderId) localStorage.setItem(`ppt_gdrive_folder_${uid}`, folderId);
+          } catch {}
+        }
+
         function selectClientStorageProvider(mode) {
+          if (mode === 'r2_byo' && !clientHasR2Access.value) {
+            mode = 'gdrive';
+          }
           clientStorageProvider.value = mode;
           if (currentUser.value?.uid) saveStoragePref(currentUser.value.uid, mode);
           if (mode === 'r2_byo' && cfStatus.value.configured) {
             loadCfUsage();
           } else if (mode === 'gdrive' && gdriveState.value.accessToken) {
-            loadGdriveQuota();
+            initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
           }
         }
 
@@ -4292,7 +4356,15 @@
           try {
             sessionStorage.setItem(`ppt_gdrive_token_${uid}`, JSON.stringify({ token, expiresAt }));
           } catch {}
-          gdriveState.value = { ...gdriveState.value, connected: true, accessToken: token, expiresAt };
+          const cachedFolderId = gdriveState.value.folderId || readCachedDriveFolderId(uid);
+          gdriveState.value = {
+            ...gdriveState.value,
+            connected: true,
+            accessToken: token,
+            expiresAt,
+            folderId: cachedFolderId,
+            error: '',
+          };
         }
 
         function restoreDriveSessionToken(uid) {
@@ -4306,6 +4378,8 @@
                 connected: true,
                 accessToken: parsed.token,
                 expiresAt: parsed.expiresAt,
+                folderId: gdriveState.value.folderId || readCachedDriveFolderId(uid),
+                error: '',
               };
               return true;
             }
@@ -4322,10 +4396,14 @@
               headers: { Authorization: `Bearer ${token}` },
             });
             if (resp.status === 401) {
-              gdriveState.value = { ...gdriveState.value, connected: false, accessToken: '', loading: false };
+              gdriveState.value = { ...gdriveState.value, connected: false, accessToken: '', loading: false, error: '' };
               return;
             }
-            if (!resp.ok) return;
+            if (!resp.ok) {
+              const errJson = await resp.json().catch(() => ({}));
+              gdriveState.value = { ...gdriveState.value, loading: false, error: formatDriveApiError(errJson, resp.status) };
+              return;
+            }
             const data = await resp.json();
             const q = data?.storageQuota || {};
             gdriveState.value = {
@@ -4334,10 +4412,36 @@
               usedBytes: Number(q.usageInDrive || q.usage) || 0,
               limitBytes: Number(q.limit) || 0,
               loading: false,
+              error: '',
             };
-          } catch {
-            gdriveState.value.loading = false;
+          } catch (err) {
+            gdriveState.value = { ...gdriveState.value, loading: false, error: err?.message || String(err) };
           }
+        }
+
+        async function initDriveWorkspace(uid, token) {
+          if (!uid || !token || isAdmin.value) return;
+          try {
+            await ensureDriveRootFolder(token);
+            await loadGdriveQuota();
+          } catch (err) {
+            gdriveState.value = { ...gdriveState.value, error: err?.message || String(err) };
+          }
+        }
+
+        async function refreshGoogleDriveStatus() {
+          const token = await ensureActiveDriveToken();
+          if (!token) {
+            return await connectGoogleDrive();
+          }
+          await initDriveWorkspace(currentUser.value?.uid, token);
+          if (!gdriveState.value.connected) {
+            return await connectGoogleDrive();
+          }
+          if (!gdriveState.value.error) {
+            showToast(t('toastSaved'));
+          }
+          return token;
         }
 
         async function connectGoogleDrive() {
@@ -4346,7 +4450,10 @@
           try {
             const provider = new GoogleAuthProvider();
             provider.addScope(GDRIVE_SCOPE);
-            const result = await reauthenticateWithPopup(currentUser.value, provider);
+            const hasGoogle = (currentUser.value.providerData || []).some(p => p.providerId === 'google.com');
+            const result = hasGoogle
+              ? await reauthenticateWithPopup(currentUser.value, provider)
+              : await linkWithPopup(currentUser.value, provider);
             const cred = GoogleAuthProvider.credentialFromResult(result);
             const token = cred?.accessToken || '';
             if (!token) {
@@ -4360,7 +4467,9 @@
             showToast(t('toastSaved'));
             return token;
           } catch (err) {
-            showToast(PPTCore.formatAuthError(err, uiLang.value));
+            const msg = err?.message || PPTCore.formatAuthError(err, uiLang.value);
+            gdriveState.value = { ...gdriveState.value, error: msg };
+            showToast(msg);
             return null;
           } finally {
             cfModal.value.saving = false;
@@ -4370,9 +4479,12 @@
         function disconnectGoogleDrive() {
           const uid = currentUser.value?.uid;
           try {
-            if (uid) sessionStorage.removeItem(`ppt_gdrive_token_${uid}`);
+            if (uid) {
+              sessionStorage.removeItem(`ppt_gdrive_token_${uid}`);
+              localStorage.removeItem(`ppt_gdrive_folder_${uid}`);
+            }
           } catch {}
-          gdriveState.value = { connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false };
+          gdriveState.value = { connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false, error: '' };
           showToast(t('cfDeletedMsg'));
         }
 
@@ -4394,12 +4506,16 @@
           });
           if (!searchResp.ok) {
             const errJson = await searchResp.json().catch(() => ({}));
-            throw new Error(errJson?.error?.message || `Google Drive HTTP ${searchResp.status}`);
+            const errMsg = formatDriveApiError(errJson, searchResp.status);
+            gdriveState.value = { ...gdriveState.value, error: errMsg };
+            throw new Error(errMsg);
           }
           const searchData = await searchResp.json();
           const existing = searchData?.files?.[0]?.id;
           if (existing) {
             gdriveState.value.folderId = existing;
+            gdriveState.value.error = '';
+            saveCachedDriveFolderId(currentUser.value?.uid, existing);
             return existing;
           }
           const createResp = await fetch('https://www.googleapis.com/drive/v3/files?fields=id', {
@@ -4415,10 +4531,14 @@
           });
           if (!createResp.ok) {
             const errJson = await createResp.json().catch(() => ({}));
-            throw new Error(errJson?.error?.message || `Google Drive folder error ${createResp.status}`);
+            const errMsg = formatDriveApiError(errJson, createResp.status);
+            gdriveState.value = { ...gdriveState.value, error: errMsg };
+            throw new Error(errMsg);
           }
           const created = await createResp.json();
           gdriveState.value.folderId = created.id;
+          gdriveState.value.error = '';
+          saveCachedDriveFolderId(currentUser.value?.uid, created.id);
           return created.id;
         }
 
@@ -4883,7 +5003,7 @@
             return;
           }
 
-          const useGdrive = !isAdmin.value && !appSettings.value.sharedStorageEnabled && clientStorageProvider.value === 'gdrive';
+          const useGdrive = !isAdmin.value && !appSettings.value.sharedStorageEnabled && (!clientHasR2Access.value || clientStorageProvider.value === 'gdrive');
           const addedEntries = [];
           try {
             let driveToken = '';
@@ -5443,7 +5563,7 @@
           currentAccessRecord.value = null;
           bannedReason.value = '';
           registrationClosedForAttempt.value = false;
-          gdriveState.value = { connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false };
+          gdriveState.value = { connected: false, accessToken: '', expiresAt: 0, folderId: '', usedBytes: 0, limitBytes: 0, loading: false, error: '' };
           accountModalOpen.value = false;
           settingsModal.value.open = false;
           cfModal.value.open = false;
@@ -5476,6 +5596,9 @@
             const cred = GoogleAuthProvider.credentialFromResult(res);
             if (cred?.accessToken && res?.user?.uid) {
               storeDriveSessionToken(res.user.uid, cred.accessToken, 3500);
+              if (!PPTCore.isAdminUser(res.user)) {
+                initDriveWorkspace(res.user.uid, cred.accessToken);
+              }
             }
           } catch (err) {
             authError.value = PPTCore.formatAuthError(err, uiLang.value);
@@ -5801,7 +5924,7 @@
           if (activeSessionUid === user.uid) return;
           activeSessionUid = user.uid;
           clientStorageProvider.value = readStoragePref(user.uid);
-          restoreDriveSessionToken(user.uid);
+          const hasDriveSession = restoreDriveSessionToken(user.uid);
           attachUserDataListeners(user.uid);
           loadCfConfig();
           if (PPTCore.isAdminUser(user)) {
@@ -5809,6 +5932,9 @@
             watchAppSettings();
           } else {
             clearAdminListeners();
+            if (hasDriveSession) {
+              initDriveWorkspace(user.uid, gdriveState.value.accessToken);
+            }
           }
         }
 
@@ -5896,6 +6022,21 @@
             showToast(status === 'approved' ? t('toastTeacherApproved') : t('toastTeacherRejected'));
           } catch (err) {
             console.error('setUserAccessDecision error:', err);
+            showToast(t('statusUpdateErrorToast'));
+          }
+        }
+
+        async function toggleTeacherR2Access(req) {
+          if (!isAdmin.value || !req?.uid || isAdminRequestRow(req)) return;
+          const nextR2 = !Boolean(req.r2Enabled);
+          try {
+            await updateDoc(doc(db, 'access_requests', req.uid), {
+              r2Enabled: nextR2,
+              updatedAt: serverTimestamp(),
+            });
+            showToast(t('toastR2Updated'));
+          } catch (err) {
+            console.error('toggleTeacherR2Access error:', err);
             showToast(t('statusUpdateErrorToast'));
           }
         }
@@ -6153,6 +6294,8 @@
           cfUsage,
           cfUsagePercent,
           clientStorageProvider,
+          clientHasR2Access,
+          navShowsCloudflare,
           gdriveState,
           gdriveUsagePercent,
           cfModal,
@@ -6176,6 +6319,7 @@
           refreshUserAccess,
           openAdminModal,
           setUserAccessDecision,
+          toggleTeacherR2Access,
           confirmDeleteTeacher,
           confirmBanTeacher,
           banEmailManually,
@@ -6194,6 +6338,7 @@
           toggleSharedStorageLive,
           toggleRegistrationDisabledLive,
           selectClientStorageProvider,
+          refreshGoogleDriveStatus,
           connectGoogleDrive,
           disconnectGoogleDrive,
           openCfModal,

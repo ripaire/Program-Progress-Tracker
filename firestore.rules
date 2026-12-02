@@ -18,7 +18,7 @@ rules_version = '2';
 //
 // Collection path: access_requests
 // Document ID: {uid} (user approval & role record)
-// Fields (8 required on create and update; 1 optional allowed; no extra fields):
+// Fields (8 required on create and update; 2 optional allowed; no extra fields):
 //   - uid: string (required, == uid wildcard, immutable on update, size 1..128) - Firebase Auth UID
 //   - email: string (required key, empty string allowed, size 0..254) - User email address
 //   - displayName: string (required key, empty string allowed, size 0..120) - User display name
@@ -28,6 +28,7 @@ rules_version = '2';
 //   - requestedAt: timestamp (required, == request.time on create, immutable on update) - Request creation timestamp
 //   - updatedAt: timestamp (required, == request.time) - Server-assigned update timestamp
 //   - teachingSubject: string (optional, '' or one of 19 allowed Arabic subjects; owner may set once from missing/empty to non-empty) - Teacher's specialty
+//   - r2Enabled: bool (optional, admin-controlled; clients cannot set true on create or modify on update) - Per-client permission to configure personal Cloudflare R2
 //
 // Collection path: banned_emails
 // Document ID: {emailKey} (normalized lowercase email address)
@@ -250,7 +251,8 @@ service cloud.firestore {
         'role',
         'requestedAt',
         'updatedAt',
-        'teachingSubject'
+        'teachingSubject',
+        'r2Enabled'
       ];
 
       return hasOnlyAllowedFields(allowedFields) &&
@@ -266,7 +268,8 @@ service cloud.firestore {
         data.role in ['teacher', 'admin'] &&
         data.requestedAt is timestamp &&
         isServerTimestamp(data.updatedAt) &&
-        (!('teachingSubject' in data) || isValidTeachingSubjectValue(data.teachingSubject));
+        (!('teachingSubject' in data) || isValidTeachingSubjectValue(data.teachingSubject)) &&
+        (!('r2Enabled' in data) || data.r2Enabled is bool);
     }
 
     function isValidBannedEmail(data, emailKey) {
@@ -393,6 +396,7 @@ service cloud.firestore {
         isValidAccessRequest(request.resource.data, uid) &&
         request.resource.data.status == 'pending' &&
         request.resource.data.role == 'teacher' &&
+        (!('r2Enabled' in request.resource.data) || request.resource.data.r2Enabled == false) &&
         request.resource.data.requestedAt == request.time
       );
       allow update: if (
