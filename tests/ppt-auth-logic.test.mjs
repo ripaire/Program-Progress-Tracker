@@ -52,21 +52,21 @@ test('resolveGateState grants verified youyouripaire@gmail.com immediate authent
     uid: 'any_ppt_uid',
     email: 'youyouripaire@gmail.com',
     emailVerified: false,
-    accessDoc: { status: 'pending', role: 'teacher', teachingSubject: '' },
+    accessDoc: { status: 'pending', role: 'teacher' },
     bannedDoc: null,
     isOnline: true,
   });
-  assert.equal(unverified.state, 'subject');
+  assert.equal(unverified.state, 'pending');
   assert.equal(unverified.isAdmin, false);
 });
 
-test('resolveGateState enforces banned -> rejected -> subject -> pending -> authenticated for teachers', () => {
+test('resolveGateState enforces banned -> rejected -> registration_closed -> pending -> authenticated without subject step', () => {
   const core = loadPPTCore();
 
   assert.equal(
     core.resolveGateState({
       uid: 't1',
-      accessDoc: { status: 'approved', role: 'teacher', teachingSubject: 'الرياضيات' },
+      accessDoc: { status: 'approved', role: 'teacher' },
       bannedDoc: { reason: 'Abus' },
       isOnline: true,
     }).state,
@@ -76,7 +76,7 @@ test('resolveGateState enforces banned -> rejected -> subject -> pending -> auth
   assert.equal(
     core.resolveGateState({
       uid: 't1',
-      accessDoc: { status: 'rejected', role: 'teacher', teachingSubject: 'الرياضيات' },
+      accessDoc: { status: 'rejected', role: 'teacher' },
       bannedDoc: null,
       isOnline: true,
     }).state,
@@ -85,28 +85,19 @@ test('resolveGateState enforces banned -> rejected -> subject -> pending -> auth
 
   assert.equal(
     core.resolveGateState({
-      uid: 't1',
-      accessDoc: { status: 'pending', role: 'teacher', teachingSubject: '' },
+      uid: 'new_u',
+      accessDoc: null,
       bannedDoc: null,
+      registrationClosed: true,
       isOnline: true,
     }).state,
-    'subject'
+    'registration_closed'
   );
 
   assert.equal(
     core.resolveGateState({
       uid: 't1',
-      accessDoc: { status: 'approved', role: 'teacher', teachingSubject: '' },
-      bannedDoc: null,
-      isOnline: true,
-    }).state,
-    'subject'
-  );
-
-  assert.equal(
-    core.resolveGateState({
-      uid: 't1',
-      accessDoc: { status: 'pending', role: 'teacher', teachingSubject: 'الرياضيات' },
+      accessDoc: { status: 'pending', role: 'teacher' },
       bannedDoc: null,
       isOnline: true,
     }).state,
@@ -115,7 +106,7 @@ test('resolveGateState enforces banned -> rejected -> subject -> pending -> auth
 
   const ok = core.resolveGateState({
     uid: 't1',
-    accessDoc: { status: 'approved', role: 'teacher', teachingSubject: 'الرياضيات' },
+    accessDoc: { status: 'approved', role: 'teacher' },
     bannedDoc: null,
     isOnline: true,
   });

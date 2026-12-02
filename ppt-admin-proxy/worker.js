@@ -569,6 +569,137 @@ async function purgeUserSharedR2Objects(creds, uid) {
   return deletedCount;
 }
 
+// ---------- Social Video Metadata & Thumbnail Helper ----------
+
+function extractMetaContent(html, propOrName) {
+  const reA = new RegExp(`<meta[^>]+(?:property|name)=["']${propOrName}["'][^>]+content=["']([^"']+)["']`, 'i');
+  const reB = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${propOrName}["']`, 'i');
+  const raw = reA.exec(html)?.[1] || reB.exec(html)?.[1] || '';
+  return raw ? decodeXmlEntities(raw).replace(/\s+/g, ' ').trim() : '';
+}
+
+function classifySocialVideoUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return { ok: false, detail: 'Invalid video URL.' };
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    return { ok: false, detail: 'Unsupported URL scheme.' };
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
+  let provider = '';
+  let ytId = '';
+
+  if (host === 'youtu.be') {
+    provider = 'youtube';
+    ytId = parsed.pathname.split('/').filter(Boolean)[0] || '';
+  } else if (host === 'youtube.com' || host === 'm.youtube.com') {
+    provider = 'youtube';
+    if (parsed.searchParams.get('v')) {
+      ytId = parsed.searchParams.get('v');
+    } else {
+      const segs = parsed.pathname.split('/').filter(Boolean);
+      if (['shorts', 'embed', 'live'].includes(segs[0])) ytId = segs[1] || '';
+    }
+  } else if (host === 'facebook.com' || host === 'm.facebook.com' || host === 'fb.watch') {
+    provider = 'facebook';
+  } else if (host === 'instagram.com') {
+    provider = 'instagram';
+  } else {
+    return { ok: false, detail: 'Only YouTube, Facebook, and Instagram URLs are allowed.' };
+  }
+
+  const canonicalUrl = `https://${parsed.hostname}${parsed.pathname}${parsed.search}`;
+  const defaultThumb = provider === 'youtube' && ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : '';
+  return { ok: true, provider, canonicalUrl, defaultThumb };
+}
+
+async function resolveSocialVideoMetadata(rawUrl) {
+  const info = classifySocialVideoUrl(rawUrl);
+  if (!info.ok) return info;
+
+  let title = '';
+  let thumbnailUrl = info.defaultThumb || '';
+
+  const safeFetch = async (targetUrl, acceptHeader = 'application/json') => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    try {
+      return await fetch(targetUrl, {
+        headers: {
+          'Accept': acceptHeader,
+          'Accept-Language': 'en-US,fr;q=0.9,ar;q=0.8',
+          'User-Agent': 'Mozilla/5.0 (compatible; ProgramProgressTracker/1.0)',
+        },
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  if (info.provider === 'youtube') {
+    try {
+      const resp = await safeFetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(info.canonicalUrl)}&format=json`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data?.title) title = String(data.title).trim();
+        if (data?.thumbnail_url && String(data.thumbnail_url).startsWith('https://')) {
+          thumbnailUrl = String(data.thumbnail_url).trim();
+        }
+      }
+    } catch {}
+  }
+
+  if (!title || !thumbnailUrl) {
+    try {
+      const resp = await safeFetch(`https://noembed.com/embed?url=${encodeURIComponent(info.canonicalUrl)}`);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (!title && data?.title && !String(data.title).toLowerCase().includes('error')) {
+          title = String(data.title).trim();
+        }
+        if (!thumbnailUrl && data?.thumbnail_url && String(data.thumbnail_url).startsWith('https://')) {
+          thumbnailUrl = String(data.thumbnail_url).trim();
+        }
+      }
+    } catch {}
+  }
+
+  if (!title || !thumbnailUrl) {
+    try {
+      const resp = await safeFetch(info.canonicalUrl, 'text/html,application/xhtml+xml');
+      if (resp.ok) {
+        const html = (await resp.text()).slice(0, 180000);
+        if (!title) {
+          const ogTitle = extractMetaContent(html, 'og:title') || extractMetaContent(html, 'twitter:title');
+          const htmlTitle = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] || '').trim();
+          const rawTitle = ogTitle || decodeXmlEntities(htmlTitle).replace(/\s+/g, ' ').trim();
+          if (rawTitle && !/^(log in|sign up|instagram|facebook)$/i.test(rawTitle)) {
+            title = rawTitle;
+          }
+        }
+        if (!thumbnailUrl) {
+          const ogImg = extractMetaContent(html, 'og:image') || extractMetaContent(html, 'twitter:image');
+          if (ogImg && ogImg.startsWith('https://')) {
+            thumbnailUrl = ogImg;
+          }
+        }
+      }
+    } catch {}
+  }
+
+  return {
+    ok: true,
+    provider: info.provider,
+    title: title.slice(0, 140),
+    thumbnailUrl: thumbnailUrl.slice(0, 1000),
+  };
+}
+
 // ---------- Google OAuth Service Account Token (Optional Auth Delete) ----------
 
 function base64UrlEncodeJson(obj) {
@@ -956,6 +1087,29 @@ export default {
       }
 
       return jsonResponse({ ok: true, deletedCount }, 200, origin);
+    }
+
+    // ---- Smart Video Metadata & Thumbnail Preview Lookup (YouTube / Facebook / Instagram) ----
+    if (request.method === 'POST' && url.pathname === '/video/meta') {
+      const authCheck = await verifyApprovedCaller(request, env, projectId);
+      if (!authCheck.ok) {
+        return jsonResponse({ detail: authCheck.detail }, authCheck.status, origin);
+      }
+
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse({ detail: 'Invalid JSON body.' }, 400, origin);
+      }
+
+      const rawUrl = String(body?.url || '').trim();
+      const meta = await resolveSocialVideoMetadata(rawUrl);
+      if (!meta.ok) {
+        return jsonResponse({ detail: meta.detail || 'Unsupported video URL.' }, 400, origin);
+      }
+
+      return jsonResponse(meta, 200, origin);
     }
 
     // ---- Admin Delete Teacher (Auth + KV Secret + Shared R2 Purge) ----

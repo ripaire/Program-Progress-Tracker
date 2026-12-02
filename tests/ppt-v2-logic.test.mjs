@@ -57,6 +57,7 @@ test('parseVideoLink recognizes YouTube, Facebook, and Instagram video URLs and 
   assert.equal(yt1.ok, true);
   assert.equal(yt1.provider, 'youtube');
   assert.equal(yt1.embedUrl, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  assert.equal(yt1.thumbnailUrl, 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
 
   const yt2 = core.parseVideoLink('https://youtu.be/abcDEF123_-');
   assert.equal(yt2.ok, true);

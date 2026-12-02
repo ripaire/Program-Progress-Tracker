@@ -518,3 +518,75 @@ test('GET /r2/usage sums real R2 object bytes against 10 GB quota for Admin and 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('POST /video/meta fetches title and thumbnail preview safely for YouTube/FB/IG', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (url, init) => {
+    const u = String(url);
+    if (u.includes('youtube.com/oembed')) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            title: 'Algorithmie - Cours Complet',
+            thumbnail_url: 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+    }
+    if (u.includes('instagram.com/reel/abc123')) {
+      return Promise.resolve(
+        new Response(
+          '<html><head><meta property="og:title" content="Cours Physique Instagram" /><meta property="og:image" content="https://cdn.example.com/ig-thumb.jpg" /></head></html>',
+          { status: 200, headers: { 'Content-Type': 'text/html' } }
+        )
+      );
+    }
+    return mockFirebaseAndFirestoreFetch({
+      callerUser: { localId: 'admin_uid', email: 'youyouripaire@gmail.com', emailVerified: true },
+    })(url, init);
+  };
+
+  try {
+    const env = makeR2TestEnv();
+    const ytRes = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/video/meta', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin_tok', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }),
+      }),
+      env
+    );
+    assert.equal(ytRes.status, 200);
+    const ytJson = await ytRes.json();
+    assert.equal(ytJson.provider, 'youtube');
+    assert.equal(ytJson.title, 'Algorithmie - Cours Complet');
+    assert.equal(ytJson.thumbnailUrl, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+
+    const igRes = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/video/meta', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin_tok', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://www.instagram.com/reel/abc123/' }),
+      }),
+      env
+    );
+    assert.equal(igRes.status, 200);
+    const igJson = await igRes.json();
+    assert.equal(igJson.provider, 'instagram');
+    assert.equal(igJson.title, 'Cours Physique Instagram');
+    assert.equal(igJson.thumbnailUrl, 'https://cdn.example.com/ig-thumb.jpg');
+
+    const badRes = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/video/meta', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer admin_tok', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://evil.example.com/payload' }),
+      }),
+      env
+    );
+    assert.equal(badRes.status, 400);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
