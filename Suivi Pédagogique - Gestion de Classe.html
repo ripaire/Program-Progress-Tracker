@@ -3,8 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="NOX Tracker" />
   <title>NOX Tracker</title>
   <link id="app-favicon" rel="icon" type="image/jpeg" href="./nox-tracker-logo.jpg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans Arabic -->
@@ -496,6 +502,18 @@
               >
                 {{ pendingRequestsCount }}
               </span>
+            </button>
+
+            <button
+              v-if="canInstallApp && !isAppInstalled"
+              type="button"
+              @click="installPwaApp()"
+              :title="t('installAppTooltip')"
+              class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-center transition active:scale-95"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
             </button>
 
             <button
@@ -1754,7 +1772,7 @@
 
       <!-- ==================== MODAL: SETTINGS (Language + Theme + Admin Global Config) ==================== -->
       <div v-if="settingsModal.open" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" @click.self="settingsModal.open = false">
-        <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-4">
+        <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl p-5 shadow-2xl border border-slate-200/80 dark:border-slate-800 space-y-4 max-h-[90vh] overflow-y-auto">
           <div class="flex items-center justify-between">
             <h3 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ t('settingsTitle') }}</h3>
             <button type="button" @click="settingsModal.open = false" class="p-1.5 rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800">
@@ -1798,6 +1816,30 @@
             </div>
           </div>
 
+          <!-- Install App (Chrome / Desktop / Mobile PWA) -->
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-slate-700 dark:text-slate-300">{{ t('pwaSectionTitle') }}</span>
+              <span v-if="isAppInstalled" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                {{ t('pwaInstalledBadge') }}
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+              {{ t('pwaInstallDesc') }}
+            </p>
+            <button
+              v-if="!isAppInstalled"
+              type="button"
+              @click="installPwaApp()"
+              class="w-full py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold transition flex items-center justify-center gap-2"
+            >
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+              </svg>
+              <span>{{ t('installAppBtn') }}</span>
+            </button>
+          </div>
+
           <!-- Admin-Only Global Controls (App Name Only — Storage Sharing Moved to Storage Icon) -->
           <div v-if="isAdmin" class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3.5">
             <p class="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">{{ t('adminSettingsSection') }}</p>
@@ -1817,7 +1859,7 @@
               <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">{{ t('customAppLogoLabel') }}</label>
               <div class="flex items-center gap-2.5">
                 <img
-                  :src="(PPTCore.isSafeDocumentUrl(adminSettingsDraft.logoUrl) && adminSettingsDraft.logoUrl) ? adminSettingsDraft.logoUrl : DEFAULT_APP_LOGO"
+                  :src="adminLogoPreviewUrl"
                   alt="Logo"
                   class="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
                 />
@@ -3221,6 +3263,13 @@
           resetLogoBtn: 'Réinitialiser',
           fileStatusAvailable: 'Disponible',
           fileStatusDeleted: 'Supprimé du stockage',
+          installAppBtn: 'Installer l\'application',
+          installAppTooltip: 'Installer dans Google Chrome',
+          pwaSectionTitle: 'Application installable (Chrome)',
+          pwaInstallDesc: 'Installez NOX Tracker comme application autonome sur ordinateur ou Android.',
+          pwaInstalledBadge: 'Installée',
+          pwaInstalledToast: 'Application installée avec succès !',
+          pwaManualHint: 'Dans Google Chrome, cliquez sur l\'icône d\'installation dans la barre d\'adresse ou menu ⋮ > Installer l\'application.',
           gdriveConnectedMsg: 'Google Drive connecté · Dossier « Program Progress Tracker » prêt.',
           gdriveNotConnectedMsg: 'Google Drive non connecté dans cette session.',
           gdriveConnectBtn: 'Connecter mon Google Drive',
@@ -3513,6 +3562,13 @@
           resetLogoBtn: 'Reset',
           fileStatusAvailable: 'Available',
           fileStatusDeleted: 'Deleted from storage',
+          installAppBtn: 'Install App',
+          installAppTooltip: 'Install in Google Chrome',
+          pwaSectionTitle: 'Installable App (Chrome)',
+          pwaInstallDesc: 'Install NOX Tracker as a standalone app on desktop or Android.',
+          pwaInstalledBadge: 'Installed',
+          pwaInstalledToast: 'App installed successfully!',
+          pwaManualHint: 'In Google Chrome, click the Install icon in the address bar or menu ⋮ > Install app.',
           gdriveConnectedMsg: 'Google Drive connected · "Program Progress Tracker" folder ready.',
           gdriveNotConnectedMsg: 'Google Drive is not connected for this session.',
           gdriveConnectBtn: 'Connect my Google Drive',
@@ -3805,6 +3861,13 @@
           resetLogoBtn: 'استعادة الافتراضي',
           fileStatusAvailable: 'متوفر',
           fileStatusDeleted: 'محذوف من التخزين',
+          installAppBtn: 'تثبيت التطبيق',
+          installAppTooltip: 'تثبيت في Google Chrome',
+          pwaSectionTitle: 'تثبيت التطبيق (Chrome)',
+          pwaInstallDesc: 'ثبّت NOX Tracker كتطبيق مستقل على الحاسوب أو الهاتف.',
+          pwaInstalledBadge: 'مثبّت',
+          pwaInstalledToast: 'تم تثبيت التطبيق بنجاح!',
+          pwaManualHint: 'في Google Chrome، اضغط على أيقونة التثبيت في شريط العنوان أو القائمة ⋮ > تثبيت التطبيق.',
           gdriveConnectedMsg: 'تم ربط Google Drive · مجلد «Program Progress Tracker» جاهز.',
           gdriveNotConnectedMsg: 'Google Drive غير مربوط في هذه الجلسة.',
           gdriveConnectBtn: 'ربط Google Drive الخاص بي',
@@ -4276,6 +4339,13 @@
 
         const settingsModal = ref({ open: false, saving: false });
         const adminSettingsDraft = ref({ appName: '', logoUrl: '', sharedStorageEnabled: true });
+        const adminLogoPreviewUrl = computed(() => {
+          const raw = String(adminSettingsDraft.value.logoUrl || '').trim();
+          return raw && PPTCore.isSafeDocumentUrl(raw) ? raw : DEFAULT_APP_LOGO;
+        });
+        const canInstallApp = ref(false);
+        const isAppInstalled = ref(false);
+        let deferredInstallPrompt = null;
         const fileStatusMap = ref({});
         const cfStatus = ref({ configured: false, accountId: '', bucketName: '', accessKeyIdMasked: '' });
         const cfUsage = ref({ loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' });
@@ -4645,6 +4715,23 @@
         }
 
         // --- Settings & Cloudflare BYO Config ---
+        async function installPwaApp() {
+          if (deferredInstallPrompt) {
+            try {
+              deferredInstallPrompt.prompt();
+              const choice = await deferredInstallPrompt.userChoice;
+              if (choice?.outcome === 'accepted') {
+                canInstallApp.value = false;
+                isAppInstalled.value = true;
+                deferredInstallPrompt = null;
+                showToast(t('pwaInstalledToast'));
+                return;
+              }
+            } catch {}
+          }
+          showToast(t('pwaManualHint'));
+        }
+
         function openSettingsModal() {
           adminSettingsDraft.value = {
             appName: appSettings.value.appName || '',
@@ -7412,6 +7499,25 @@
 
         // --- Initialize Firebase Auth & Listeners ---
         onMounted(async () => {
+          if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isFileProtocol) {
+            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+          }
+          if (
+            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+            window.navigator.standalone === true
+          ) {
+            isAppInstalled.value = true;
+          }
+          window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            canInstallApp.value = true;
+          });
+          window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            canInstallApp.value = false;
+            isAppInstalled.value = true;
+          });
           if (window.matchMedia) {
             const mql = window.matchMedia('(prefers-color-scheme: dark)');
             const onThemeMedia = (e) => { systemDark.value = e.matches; };
@@ -7561,6 +7667,10 @@
           appDisplayName,
           DEFAULT_APP_LOGO,
           effectiveAppLogo,
+          adminLogoPreviewUrl,
+          canInstallApp,
+          isAppInstalled,
+          installPwaApp,
           fileStatusMap,
           onAdminLogoFileSelected,
           openEditCfCreds,
