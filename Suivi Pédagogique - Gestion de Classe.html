@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-title" content="NOX Tracker" />
   <title>NOX Tracker</title>
   <link id="app-favicon" rel="icon" type="image/jpeg" href="./nox-tracker-logo.jpg" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="manifest" href="./manifest.webmanifest" />
+  <link id="app-apple-icon" rel="apple-touch-icon" href="./icon-192.png" />
+  <link id="app-manifest" rel="manifest" href="./manifest.webmanifest" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans Arabic -->
@@ -4334,11 +4334,107 @@
           const raw = String(appSettings.value.logoUrl || '').trim();
           return raw && PPTCore.isSafeDocumentUrl(raw) ? raw : DEFAULT_APP_LOGO;
         });
+        function renderLogoPng(srcUrl, size) {
+          return new Promise((resolve) => {
+            if (!srcUrl || typeof document === 'undefined') return resolve(null);
+            const img = new Image();
+            if (/^https?:/i.test(srcUrl)) img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              try {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                const minSide = Math.min(img.width, img.height);
+                const sx = Math.max(0, (img.width - minSide) / 2);
+                const sy = Math.max(0, (img.height - minSide) / 2);
+                ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                resolve(canvas.toDataURL('image/png'));
+              } catch {
+                resolve(null);
+              }
+            };
+            img.onerror = () => resolve(null);
+            img.src = srcUrl;
+          });
+        }
+
+        let manifestSyncSeq = 0;
+        async function syncDynamicPwaManifest() {
+          if (typeof window === 'undefined' || typeof document === 'undefined') return;
+          const seq = ++manifestSyncSeq;
+          const customLogo = String(appSettings.value.logoUrl || '').trim();
+          const hasCustomLogo = Boolean(customLogo && PPTCore.isSafeDocumentUrl(customLogo));
+          const logoSrc = hasCustomLogo ? customLogo : DEFAULT_APP_LOGO;
+          const appName = appDisplayName.value || 'NOX Tracker';
+          const shortName = appName.slice(0, 30);
+
+          const favicon = document.getElementById('app-favicon');
+          if (favicon) favicon.href = logoSrc;
+          const appleMeta = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (appleMeta) appleMeta.setAttribute('content', shortName);
+
+          const baseUrl = new URL('./', window.location.href).href;
+          let icon192 = new URL('./icon-192.png', window.location.href).href;
+          let icon512 = new URL('./icon-512.png', window.location.href).href;
+
+          if (hasCustomLogo) {
+            const [p192, p512] = await Promise.all([renderLogoPng(customLogo, 192), renderLogoPng(customLogo, 512)]);
+            if (seq !== manifestSyncSeq) return;
+            if (p192 && p512) {
+              icon192 = p192;
+              icon512 = p512;
+            } else {
+              icon192 = customLogo;
+              icon512 = customLogo;
+            }
+          }
+
+          const appleIcon = document.getElementById('app-apple-icon');
+          if (appleIcon) appleIcon.href = icon192;
+
+          const manifestObj = {
+            id: new URL('./', window.location.href).pathname,
+            name: appName,
+            short_name: shortName,
+            description: t('appTagline'),
+            start_url: baseUrl,
+            scope: baseUrl,
+            display: 'standalone',
+            background_color: '#0f172a',
+            theme_color: '#4f46e5',
+            icons: [
+              { src: icon192, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+              { src: icon512, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+            ],
+          };
+          const manifestJson = JSON.stringify(manifestObj);
+
+          if ('caches' in window) {
+            try {
+              const cache = await caches.open('nox-tracker-manifest-v1');
+              await cache.put(
+                './dynamic-manifest.json',
+                new Response(manifestJson, { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8' } })
+              );
+            } catch {}
+          }
+          if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+            try {
+              navigator.serviceWorker.controller.postMessage({ type: 'SET_MANIFEST', manifestJson });
+            } catch {}
+          }
+
+          const manifestEl = document.getElementById('app-manifest');
+          if (manifestEl) {
+            manifestEl.setAttribute('href', `./manifest.webmanifest?v=${seq}_${hasCustomLogo ? 'c' : 'd'}`);
+          }
+        }
+
         watch(
-          effectiveAppLogo,
-          (href) => {
-            const link = typeof document !== 'undefined' ? document.getElementById('app-favicon') : null;
-            if (link) link.href = href;
+          [effectiveAppLogo, appDisplayName],
+          () => {
+            syncDynamicPwaManifest();
           },
           { immediate: true }
         );
@@ -4722,6 +4818,7 @@
 
         // --- Settings & Cloudflare BYO Config ---
         async function installPwaApp() {
+          await syncDynamicPwaManifest();
           if (deferredInstallPrompt) {
             try {
               deferredInstallPrompt.prompt();
@@ -7506,7 +7603,10 @@
         // --- Initialize Firebase Auth & Listeners ---
         onMounted(async () => {
           if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && !isFileProtocol) {
-            navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+            navigator.serviceWorker.register('./sw.js', { scope: './' })
+              .then(() => navigator.serviceWorker.ready)
+              .then(() => syncDynamicPwaManifest())
+              .catch(() => {});
           }
           if (
             (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
