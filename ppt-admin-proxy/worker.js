@@ -9,7 +9,8 @@
  *   GET  /r2/config         — Check whether caller has BYO R2 credentials stored
  *   POST /r2/config         — Encrypt & store caller's BYO R2 credentials in KV + attempt R2 CORS setup
  *   DELETE /r2/config       — Delete caller's stored BYO R2 credentials from KV
- *   POST /r2/presign-upload — Validate approval & 256 MB cap, return direct SigV4 PUT URL
+ *   GET  /r2/usage          — Measure live R2 object byte usage against the 10 GB quota
+ *   POST /r2/presign-upload — Validate approval & 99 MB cap, return direct SigV4 PUT URL
  *   POST /r2/presign-view   — Validate caller prefix ownership, return direct SigV4 GET URL
  *   POST /r2/delete         — Validate caller prefix ownership, delete R2 object(s)
  *   POST /admin/delete-user — Purge teacher KV secret, shared R2 objects, and optional Firebase Auth
@@ -17,7 +18,8 @@
 
 const DEFAULT_FIREBASE_PROJECT_ID = 'ppt-ripaire';
 const ADMIN_EMAIL = 'youyouripaire@gmail.com';
-const MAX_R2_FILE_BYTES = 256 * 1024 * 1024; // 256 MB
+const MAX_R2_FILE_BYTES = 99 * 1024 * 1024; // 99 MB
+const QUOTA_10GB_BYTES = 10 * 1024 * 1024 * 1024; // 10 GB
 const MAX_DELETE_BATCH = 200;
 
 const ALLOWED_R2_CORS_ORIGINS = [
@@ -483,18 +485,61 @@ function decodeXmlEntities(str) {
 
 function parseListBucketKeys(xml) {
   const keys = [];
-  const keyRe = /<Key>([\s\S]*?)<\/Key>/g;
-  let m;
-  while ((m = keyRe.exec(xml)) !== null) {
-    keys.push(decodeXmlEntities(m[1]));
+  const sizes = [];
+  const contentsRe = /<Contents>([\s\S]*?)<\/Contents>/g;
+  let cm;
+  let sawContents = false;
+  while ((cm = contentsRe.exec(xml)) !== null) {
+    sawContents = true;
+    const block = cm[1];
+    const km = block.match(/<Key>([\s\S]*?)<\/Key>/);
+    const sm = block.match(/<Size>(\d+)<\/Size>/);
+    if (km) keys.push(decodeXmlEntities(km[1]));
+    sizes.push(sm ? Number(sm[1]) : 0);
+  }
+  if (!sawContents) {
+    const keyRe = /<Key>([\s\S]*?)<\/Key>/g;
+    let m;
+    while ((m = keyRe.exec(xml)) !== null) {
+      keys.push(decodeXmlEntities(m[1]));
+    }
   }
   const truncatedMatch = xml.match(/<IsTruncated>(true|false)<\/IsTruncated>/);
   const nextTokenMatch = xml.match(/<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/);
   return {
     keys,
+    sizes,
     isTruncated: truncatedMatch?.[1] === 'true',
     nextContinuationToken: nextTokenMatch ? decodeXmlEntities(nextTokenMatch[1]) : '',
   };
+}
+
+async function measureR2Usage(creds, prefix = '') {
+  let continuationToken = '';
+  let usedBytes = 0;
+  let objectCount = 0;
+
+  for (let page = 0; page < 40; page++) {
+    const query = { 'list-type': '2' };
+    if (prefix) query.prefix = prefix;
+    if (continuationToken) query['continuation-token'] = continuationToken;
+
+    const listResp = await signedR2Fetch(creds, { method: 'GET', query });
+    if (!listResp.ok) {
+      throw new Error(`R2 list failed: HTTP ${listResp.status}`);
+    }
+    const xml = await listResp.text();
+    const parsed = parseListBucketKeys(xml);
+    for (let i = 0; i < parsed.keys.length; i++) {
+      objectCount++;
+      usedBytes += Number(parsed.sizes[i] || 0);
+    }
+
+    if (!parsed.isTruncated || !parsed.nextContinuationToken) break;
+    continuationToken = parsed.nextContinuationToken;
+  }
+
+  return { usedBytes, objectCount, quotaBytes: QUOTA_10GB_BYTES };
 }
 
 async function purgeUserSharedR2Objects(creds, uid) {
@@ -684,7 +729,65 @@ export default {
       }
     }
 
-    // ---- Presigned Direct R2 Upload (up to 256 MB) ----
+    // ---- Live R2 10 GB Usage Measurement ----
+    if (request.method === 'GET' && url.pathname === '/r2/usage') {
+      const authCheck = await verifyApprovedCaller(request, env, projectId);
+      if (!authCheck.ok) {
+        return jsonResponse({ detail: authCheck.detail }, authCheck.status, origin);
+      }
+
+      const sharedEnabled = await fetchSharedStorageEnabled(projectId, authCheck.idToken);
+      let creds = null;
+      let mode = 'byo';
+      let prefix = '';
+
+      if (authCheck.isAdmin) {
+        creds = getSharedR2Creds(env);
+        mode = 'admin_shared';
+        prefix = '';
+      } else if (!sharedEnabled) {
+        creds = await loadUserR2Vault(env, authCheck.uid);
+        mode = 'byo';
+        prefix = '';
+      } else {
+        creds = getSharedR2Creds(env);
+        mode = 'shared';
+        prefix = `users/${authCheck.uid}/files/`;
+      }
+
+      if (!creds) {
+        return jsonResponse(
+          {
+            configured: false,
+            mode,
+            sharedEnabled,
+            usedBytes: 0,
+            objectCount: 0,
+            quotaBytes: QUOTA_10GB_BYTES,
+          },
+          200,
+          origin
+        );
+      }
+
+      try {
+        const stats = await measureR2Usage(creds, prefix);
+        return jsonResponse(
+          {
+            configured: true,
+            mode,
+            sharedEnabled,
+            ...stats,
+          },
+          200,
+          origin
+        );
+      } catch (err) {
+        return jsonResponse({ detail: err?.message || String(err) }, 502, origin);
+      }
+    }
+
+    // ---- Presigned Direct R2 Upload (up to 99 MB) ----
     if (request.method === 'POST' && url.pathname === '/r2/presign-upload') {
       const authCheck = await verifyApprovedCaller(request, env, projectId);
       if (!authCheck.ok) {
@@ -707,7 +810,7 @@ export default {
         return jsonResponse({ detail: 'Invalid file size.' }, 400, origin);
       }
       if (size > MAX_R2_FILE_BYTES) {
-        return jsonResponse({ detail: 'File exceeds 256 MB limit.', maxBytes: MAX_R2_FILE_BYTES }, 413, origin);
+        return jsonResponse({ detail: 'File exceeds 99 MB limit.', maxBytes: MAX_R2_FILE_BYTES }, 413, origin);
       }
 
       const sharedEnabled = await fetchSharedStorageEnabled(projectId, authCheck.idToken);

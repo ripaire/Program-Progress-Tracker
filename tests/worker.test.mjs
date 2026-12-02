@@ -288,7 +288,7 @@ test('POST/GET/DELETE /r2/config encrypts BYO credentials in KV scoped strictly 
   }
 });
 
-test('POST /r2/presign-upload enforces approval, 256MB cap, BYO requirement, and SigV4 URL generation', async () => {
+test('POST /r2/presign-upload enforces approval, 99MB cap, BYO requirement, and SigV4 URL generation', async () => {
   const originalFetch = globalThis.fetch;
   let scenario = {
     callerUser: { localId: 'teacher_1', email: 't1@example.com', emailVerified: true },
@@ -317,7 +317,7 @@ test('POST /r2/presign-upload enforces approval, 256MB cap, BYO requirement, and
       new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/presign-upload', {
         method: 'POST',
         headers: { Authorization: 'Bearer t1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileId: 'f1', fileName: 'huge.mp4', contentType: 'video/mp4', size: 256 * 1024 * 1024 + 1 }),
+        body: JSON.stringify({ fileId: 'f1', fileName: 'huge.mp4', contentType: 'video/mp4', size: 99 * 1024 * 1024 + 1 }),
       }),
       env
     );
@@ -327,7 +327,7 @@ test('POST /r2/presign-upload enforces approval, 256MB cap, BYO requirement, and
       new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/presign-upload', {
         method: 'POST',
         headers: { Authorization: 'Bearer t1', 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fileId: 'f1', fileName: 'cours.mp4', contentType: 'video/mp4', size: 256 * 1024 * 1024 }),
+        body: JSON.stringify({ fileId: 'f1', fileName: 'cours.mp4', contentType: 'video/mp4', size: 99 * 1024 * 1024 }),
       }),
       env
     );
@@ -454,6 +454,66 @@ test('POST /admin/delete-user purges teacher KV secret and shared R2 objects', a
     assert.equal(res.status, 200);
     assert.equal(env.PPT_USER_SECRETS.store.has('r2:teacher_1'), false);
     assert.ok(r2Calls.some((c) => c.method === 'DELETE' && c.url.includes('users/teacher_1/files/a.pdf')));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('GET /r2/usage sums real R2 object bytes against 10 GB quota for Admin and BYO clients', async () => {
+  const originalFetch = globalThis.fetch;
+  let currentUser = { localId: 'admin_uid', email: 'youyouripaire@gmail.com', emailVerified: true };
+  let sharedEnabled = true;
+
+  globalThis.fetch = (url, init) =>
+    mockFirebaseAndFirestoreFetch({
+      callerUser: currentUser,
+      sharedStorageEnabled: sharedEnabled,
+      r2Handler: async (u) => {
+        if (u.includes('list-type=2') && !u.includes('continuation-token')) {
+          return new Response(
+            '<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>tok2</NextContinuationToken><Contents><Key>users/admin_uid/files/a.pdf</Key><Size>104857600</Size></Contents><Contents><Key>users/t1/files/b.mp4</Key><Size>52428800</Size></Contents></ListBucketResult>',
+            { status: 200, headers: { 'Content-Type': 'application/xml' } }
+          );
+        }
+        if (u.includes('continuation-token=tok2')) {
+          return new Response(
+            '<?xml version="1.0" encoding="UTF-8"?><ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>users/admin_uid/files/c.docx</Key><Size>2097152</Size></Contents></ListBucketResult>',
+            { status: 200, headers: { 'Content-Type': 'application/xml' } }
+          );
+        }
+        return new Response('', { status: 200 });
+      },
+    })(url, init);
+
+  try {
+    const env = makeR2TestEnv();
+    const adminRes = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/usage', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer admin_tok' },
+      }),
+      env
+    );
+    assert.equal(adminRes.status, 200);
+    const adminUsage = await adminRes.json();
+    assert.equal(adminUsage.configured, true);
+    assert.equal(adminUsage.usedBytes, 104857600 + 52428800 + 2097152);
+    assert.equal(adminUsage.objectCount, 3);
+    assert.equal(adminUsage.quotaBytes, 10 * 1024 * 1024 * 1024);
+
+    currentUser = { localId: 'teacher_1', email: 't1@example.com', emailVerified: true };
+    sharedEnabled = false;
+    const missingByoUsage = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/usage', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer t1_tok' },
+      }),
+      env
+    );
+    assert.equal(missingByoUsage.status, 200);
+    const missingJson = await missingByoUsage.json();
+    assert.equal(missingJson.configured, false);
+    assert.equal(missingJson.usedBytes, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }

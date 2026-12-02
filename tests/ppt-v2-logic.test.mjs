@@ -82,9 +82,9 @@ test('parseVideoLink recognizes YouTube, Facebook, and Instagram video URLs and 
   assert.equal(core.parseVideoLink('').ok, false);
 });
 
-test('validateUploadBatch validates extensions, 256MB cap, non-empty size, and 25-file ceiling', () => {
+test('validateUploadBatch validates extensions, 99MB cap, non-empty size, and 25-file ceiling', () => {
   const core = loadPPTCore();
-  const MAX = 256 * 1024 * 1024;
+  const MAX = 99 * 1024 * 1024;
 
   const okBatch = core.validateUploadBatch(
     [
@@ -104,7 +104,7 @@ test('validateUploadBatch validates extensions, 256MB cap, non-empty size, and 2
 
   const tooBig = core.validateUploadBatch([{ name: 'huge.mp4', size: MAX + 1, type: 'video/mp4' }], 0);
   assert.equal(tooBig.ok, false);
-  assert.equal(tooBig.errorKey, 'fileTooLarge256');
+  assert.equal(tooBig.errorKey, 'fileTooLarge99');
 
   const badType = core.validateUploadBatch([{ name: 'malware.exe', size: 100, type: 'application/octet-stream' }], 0);
   assert.equal(badType.ok, false);
@@ -160,4 +160,26 @@ test('isSafeDocumentUrl enforces strict protocol allowlist against control-char 
   assert.equal(core.isSafeDocumentUrl('vbscript:msgbox(1)'), false);
   assert.equal(core.isSafeDocumentUrl('data:text/html,<script>alert(1)</script>'), false);
   assert.equal(core.isSafeDocumentUrl('data:image/svg+xml,<svg onload=alert(1)>'), false);
+});
+
+test('free-form folders enforce folder-first creation while remaining compatible with legacy nodes', () => {
+  const core = loadPPTCore();
+  assert.equal(core.canCreateItemOrFile(null), false);
+  assert.equal(core.canCreateItemOrFile(''), false);
+  assert.equal(core.canCreateItemOrFile('folder_1'), true);
+
+  assert.equal(core.isFolderNode({ type: 'folder' }), true);
+  assert.equal(core.isFolderNode({ type: 'trimestre' }), true);
+  assert.equal(core.isFolderNode({ type: 'projet' }), true);
+  assert.equal(core.isFolderNode({ type: 'sequence' }), true);
+  assert.equal(core.isFolderNode({ type: 'lesson' }), false);
+  assert.equal(core.isFolderNode({ type: 'seance' }), false);
+
+  assert.equal(core.isItemNode({ type: 'lesson' }), true);
+  assert.equal(core.isItemNode({ type: 'seance' }), true);
+  assert.equal(core.isItemNode({ type: 'folder' }), false);
+
+  assert.equal(typeof core.I18N.fr.themeDark, 'string');
+  assert.equal(typeof core.I18N.en.cfUsageTitle, 'string');
+  assert.equal(typeof core.I18N.ar.emptyRootHint, 'string');
 });

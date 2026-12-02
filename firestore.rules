@@ -47,11 +47,11 @@ rules_version = '2';
 //   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
 //
 // Collection path: users/{uid}/nodes
-// Document ID: {nodeId} (Trimestre, Projet, Séquence, or Séance)
+// Document ID: {nodeId} (Folder, Lesson, or legacy Trimestre, Projet, Séquence, Séance)
 // Fields (all 6 required on create and update; no extra fields allowed):
 //   - id: string (required, == nodeId wildcard, size 1..128) - Node document identifier
 //   - parentId: null or string (required key, null or string size 1..128) - Parent node ID
-//   - type: string (required, in ['trimestre', 'projet', 'sequence', 'seance']) - Curriculum hierarchy level
+//   - type: string (required, in ['folder', 'lesson', 'trimestre', 'projet', 'sequence', 'seance']) - Node kind (free-form folder, trackable lesson, or legacy curriculum level)
 //   - title: string (required, size 1..200) - Node title
 //   - files: list (required, size <= 25) - Shared pedagogical file attachments metadata/dataUrls
 //   - createdAt: int (required, >= 0, immutable on update) - Client creation timestamp (ms)
@@ -307,7 +307,7 @@ service cloud.firestore {
         data.id == nodeId &&
         (data.parentId == null || validStringLength(data.parentId, 1, 128)) &&
         data.type is string &&
-        data.type in ['trimestre', 'projet', 'sequence', 'seance'] &&
+        data.type in ['folder', 'lesson', 'trimestre', 'projet', 'sequence', 'seance'] &&
         validStringLength(data.title, 1, 200) &&
         isValidList(data.files, 25) &&
         isNonNegativeInt(data.createdAt);
