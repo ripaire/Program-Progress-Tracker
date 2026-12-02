@@ -441,24 +441,12 @@
             />
             <div class="min-w-0">
               <h1 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">{{ appDisplayName }}</h1>
-              <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <span v-if="!isOnline" class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                  <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> {{ t('statusOffline') }}
-                </span>
-                <span v-else-if="syncStatus === 'synced'" class="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> {{ t('statusSynced') }}
-                </span>
-                <span v-else class="inline-flex items-center gap-1 text-indigo-500 dark:text-indigo-400">
-                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span> {{ t('statusLoading') }}
-                </span>
-              </p>
             </div>
           </button>
 
-          <!-- Top-Right Icon Cluster: Cloudflare R2 + Admin + Settings + Profile -->
+          <!-- Top-Right Icon Cluster: Storage (Google Drive / Cloudflare R2) + Admin + Settings + Profile -->
           <div class="flex items-center gap-1.5 shrink-0">
             <button
-              v-if="isAdmin || !appSettings.sharedStorageEnabled || clientHasR2Access"
               type="button"
               @click="openCfModal()"
               :title="isDualUploadMode ? t('dualStorageTooltip') : navShowsCloudflare ? t('storageTooltip') : t('gdriveTitle')"
@@ -482,7 +470,7 @@
               </svg>
               <span
                 class="absolute -top-0.5 -end-0.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-slate-900"
-                :class="isAdmin ? ((appSettings.sharedStorageEnabled || gdriveState.connected) ? 'bg-emerald-500' : 'bg-amber-500') : ((isDualUploadMode ? (r2ActiveForUser && gdriveState.connected) : (navShowsCloudflare ? (cfStatus.configured || appSettings.sharedStorageEnabled) : gdriveState.connected)) ? 'bg-emerald-500' : 'bg-amber-500')"
+                :class="isAdmin ? ((appSettings.sharedStorageEnabled || gdriveState.connected) ? 'bg-emerald-500' : 'bg-amber-500') : ((isDualUploadMode ? (r2ActiveForUser && gdriveState.connected) : (navShowsCloudflare ? cfStatus.configured : gdriveState.connected)) ? 'bg-emerald-500' : 'bg-amber-500')"
               ></span>
             </button>
 
@@ -502,18 +490,6 @@
               >
                 {{ pendingRequestsCount }}
               </span>
-            </button>
-
-            <button
-              v-if="canInstallApp && !isAppInstalled"
-              type="button"
-              @click="installPwaApp()"
-              :title="t('installAppTooltip')"
-              class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/70 flex items-center justify-center transition active:scale-95"
-            >
-              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-              </svg>
             </button>
 
             <button
@@ -1896,6 +1872,29 @@
               {{ t('saveAdminSettingsBtn') }}
             </button>
           </div>
+
+          <!-- Developer Footer (Available to All Users) -->
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 text-center space-y-2.5">
+            <div class="space-y-0.5">
+              <p class="text-[11px] font-semibold text-slate-700 dark:text-slate-200">{{ t('developedByText') }}</p>
+              <p class="text-[11px] text-slate-400 dark:text-slate-500">{{ t('rightsReservedText', { year: currentYear }) }}</p>
+            </div>
+            <div class="flex items-center justify-center gap-2 flex-wrap">
+              <a
+                v-for="s in adminSocialLinks"
+                :key="s.id"
+                :href="s.url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="s.name"
+                class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center hover:scale-105 transition"
+              >
+                <svg class="w-4 h-4" :class="s.darkClass || ''" :style="s.color ? { color: s.color } : {}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path :d="s.path" />
+                </svg>
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -3270,6 +3269,8 @@
           pwaInstalledBadge: 'Installée',
           pwaInstalledToast: 'Application installée avec succès !',
           pwaManualHint: 'Dans Google Chrome, cliquez sur l\'icône d\'installation dans la barre d\'adresse ou menu ⋮ > Installer l\'application.',
+          developedByText: 'Développé par Younes Ouffa',
+          rightsReservedText: '© {year} Tous droits réservés',
           gdriveConnectedMsg: 'Google Drive connecté · Dossier « Program Progress Tracker » prêt.',
           gdriveNotConnectedMsg: 'Google Drive non connecté dans cette session.',
           gdriveConnectBtn: 'Connecter mon Google Drive',
@@ -3569,6 +3570,8 @@
           pwaInstalledBadge: 'Installed',
           pwaInstalledToast: 'App installed successfully!',
           pwaManualHint: 'In Google Chrome, click the Install icon in the address bar or menu ⋮ > Install app.',
+          developedByText: 'Developed by Younes Ouffa',
+          rightsReservedText: '© {year} All rights reserved',
           gdriveConnectedMsg: 'Google Drive connected · "Program Progress Tracker" folder ready.',
           gdriveNotConnectedMsg: 'Google Drive is not connected for this session.',
           gdriveConnectBtn: 'Connect my Google Drive',
@@ -3868,6 +3871,8 @@
           pwaInstalledBadge: 'مثبّت',
           pwaInstalledToast: 'تم تثبيت التطبيق بنجاح!',
           pwaManualHint: 'في Google Chrome، اضغط على أيقونة التثبيت في شريط العنوان أو القائمة ⋮ > تثبيت التطبيق.',
+          developedByText: 'تطوير يونس عوفة',
+          rightsReservedText: '© {year} جميع الحقوق محفوظة',
           gdriveConnectedMsg: 'تم ربط Google Drive · مجلد «Program Progress Tracker» جاهز.',
           gdriveNotConnectedMsg: 'Google Drive غير مربوط في هذه الجلسة.',
           gdriveConnectBtn: 'ربط Google Drive الخاص بي',
@@ -4266,7 +4271,7 @@
       {
         id: 'x',
         name: 'Twitter / X',
-        url: 'https://x.com/ripaire',
+        url: 'https://x.com/xripaire',
         darkClass: 'text-slate-900 dark:text-white',
         path: 'M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z',
       },
@@ -4274,6 +4279,7 @@
 
     createApp({
       setup() {
+        const currentYear = new Date().getFullYear();
         // --- Auth Gate & Access Control State ---
         const adminEmail = PPTCore.ADMIN_EMAIL;
         const adminSocialLinks = ADMIN_SOCIAL_LINKS;
@@ -7594,6 +7600,7 @@
         return {
           adminEmail,
           adminSocialLinks,
+          currentYear,
           isAdminRequestRow,
           authGateState,
           isFileProtocol,
