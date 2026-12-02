@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Suivi Pédagogique</title>
+  <title>NOX Tracker</title>
+  <link id="app-favicon" rel="icon" type="image/jpeg" href="./nox-tracker-logo.jpg" />
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts: Inter & Noto Sans Arabic -->
@@ -117,15 +118,16 @@
 
         <!-- Brand Hero -->
         <div class="px-6 pt-3 pb-5 text-center border-b border-slate-100 dark:border-slate-800 space-y-2.5">
-          <span class="w-14 h-14 rounded-2xl bg-indigo-600 text-white flex items-center justify-center mx-auto shadow-md shadow-indigo-200 dark:shadow-indigo-950/60">
-            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-            </svg>
-          </span>
-          <div>
-            <div class="inline-flex items-center gap-1.5 mb-1">
-              <h1 class="text-lg font-bold text-slate-900 dark:text-slate-100 tracking-tight">{{ appDisplayName }}</h1>
-              <span class="px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800 text-[10px] font-bold">PPT</span>
+          <img
+            :src="effectiveAppLogo"
+            :alt="appDisplayName"
+            class="w-16 h-16 rounded-2xl object-cover mx-auto shadow-md shadow-indigo-200 dark:shadow-indigo-950/60"
+          />
+          <div class="space-y-1">
+            <div>
+              <h1 class="tracking-tight mb-0.5">
+                <span class="inline-block px-4 py-1 rounded-full bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 text-base font-extrabold tracking-tight">{{ appDisplayName }}</span>
+              </h1>
             </div>
             <p class="text-xs text-slate-500 dark:text-slate-400">
               {{ t('appTagline') }}
@@ -426,11 +428,11 @@
             :title="t('goHomeTooltip')"
             class="flex items-center gap-2.5 min-w-0 text-start rounded-xl py-0.5 px-1 -ms-1 hover:bg-slate-100/70 dark:hover:bg-slate-800/70 active:scale-[0.98] transition"
           >
-            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200 dark:shadow-none shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-              </svg>
-            </div>
+            <img
+              :src="effectiveAppLogo"
+              :alt="appDisplayName"
+              class="w-9 h-9 rounded-xl object-cover shadow-sm shrink-0"
+            />
             <div class="min-w-0">
               <h1 class="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">{{ appDisplayName }}</h1>
               <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400">
@@ -697,6 +699,8 @@
                         <template v-if="file.kind === 'video_link'">{{ file.provider }}</template>
                         <template v-else>{{ formatFileSize(file.size) }}</template>
                         <span v-if="!file.r2Key && !file.driveFileId && file.kind !== 'video_link' && !file.dataUrl && !sessionFileUrls[file.id]" class="text-amber-600 dark:text-amber-400 ms-1">· {{ t('reimportToOpen') }}</span>
+                        <span v-else-if="fileStatusMap[file.id] === 'deleted'" class="text-rose-600 dark:text-rose-400 font-semibold ms-1">· {{ t('fileStatusDeleted') }}</span>
+                        <span v-else-if="fileStatusMap[file.id] === 'available'" class="text-emerald-600 dark:text-emerald-400 font-semibold ms-1">· {{ t('fileStatusAvailable') }}</span>
                       </span>
                     </span>
                   </button>
@@ -1137,6 +1141,8 @@
                         <template v-if="file.kind === 'video_link'">{{ file.provider }}</template>
                         <template v-else>{{ formatFileSize(file.size) }}</template>
                         <span v-if="!file.r2Key && !file.driveFileId && file.kind !== 'video_link' && !file.dataUrl && !sessionFileUrls[file.id]" class="text-amber-600 dark:text-amber-400 ms-1">· {{ t('reimportToOpen') }}</span>
+                        <span v-else-if="fileStatusMap[file.id] === 'deleted'" class="text-rose-600 dark:text-rose-400 font-semibold ms-1">· {{ t('fileStatusDeleted') }}</span>
+                        <span v-else-if="fileStatusMap[file.id] === 'available'" class="text-emerald-600 dark:text-emerald-400 font-semibold ms-1">· {{ t('fileStatusAvailable') }}</span>
                       </span>
                     </span>
                   </button>
@@ -1807,6 +1813,38 @@
               />
             </div>
 
+            <div class="space-y-2">
+              <label class="block text-xs font-semibold text-slate-700 dark:text-slate-300">{{ t('customAppLogoLabel') }}</label>
+              <div class="flex items-center gap-2.5">
+                <img
+                  :src="(PPTCore.isSafeDocumentUrl(adminSettingsDraft.logoUrl) && adminSettingsDraft.logoUrl) ? adminSettingsDraft.logoUrl : DEFAULT_APP_LOGO"
+                  alt="Logo"
+                  class="w-11 h-11 rounded-xl object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                />
+                <div class="flex-1 flex flex-wrap gap-1.5">
+                  <label class="px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-semibold cursor-pointer transition">
+                    {{ t('uploadLogoBtn') }}
+                    <input type="file" accept="image/*" class="hidden" @change="onAdminLogoFileSelected" />
+                  </label>
+                  <button
+                    v-if="adminSettingsDraft.logoUrl"
+                    type="button"
+                    @click="adminSettingsDraft.logoUrl = ''"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[11px] font-semibold transition"
+                  >
+                    {{ t('resetLogoBtn') }}
+                  </button>
+                </div>
+              </div>
+              <input
+                v-model="adminSettingsDraft.logoUrl"
+                type="text"
+                dir="ltr"
+                :placeholder="t('logoUrlPlaceholder')"
+                class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+              />
+            </div>
+
             <button
               type="button"
               @click="saveAdminSettings()"
@@ -1989,10 +2027,93 @@
                   {{ t('sharedStorageDesc') }}
                 </p>
               </div>
+              <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfCredentialsTitle') }}</span>
+                  <button
+                    v-if="cfStatus.configured && !cfModal.editCreds"
+                    type="button"
+                    @click="openEditCfCreds()"
+                    class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  >
+                    {{ t('cfEditCredsBtn') }}
+                  </button>
+                </div>
+
+                <p
+                  class="py-2 border-y border-slate-100 dark:border-slate-800 text-xs font-semibold"
+                  :class="(cfStatus.configured || cfUsage.configured) ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
+                >
+                  {{ cfStatus.configured ? t('cfStatusConfigured', { bucket: cfStatus.bucketName, masked: cfStatus.accessKeyIdMasked }) : cfUsage.configured ? t('cfEnvFallbackStatus') : t('cfStatusNotConfigured') }}
+                </p>
+
+                <form v-if="!cfStatus.configured || cfModal.editCreds" @submit.prevent="saveCfConfig()" class="space-y-2.5">
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ t('cfAccountIdLabel') }}</label>
+                    <input
+                      v-model="cfModal.accountId"
+                      type="text"
+                      required
+                      dir="ltr"
+                      placeholder="509a731ea7c92be3421972ba315a8f99"
+                      class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ t('cfBucketNameLabel') }}</label>
+                    <input
+                      v-model="cfModal.bucketName"
+                      type="text"
+                      required
+                      dir="ltr"
+                      placeholder="my-ppt-files"
+                      class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ t('cfAccessKeyLabel') }}</label>
+                    <input
+                      v-model="cfModal.accessKeyId"
+                      type="text"
+                      required
+                      dir="ltr"
+                      class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ t('cfSecretKeyLabel') }}</label>
+                    <input
+                      v-model="cfModal.secretAccessKey"
+                      type="password"
+                      required
+                      dir="ltr"
+                      placeholder="••••••••••••••••"
+                      class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                    />
+                  </div>
+                  <div class="flex items-center gap-2 pt-1">
+                    <button
+                      v-if="cfModal.editCreds"
+                      type="button"
+                      @click="cfModal.editCreds = false"
+                      class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
+                    >
+                      {{ t('cancelAction') }}
+                    </button>
+                    <button
+                      type="submit"
+                      :disabled="cfModal.saving"
+                      class="flex-1 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50 transition"
+                    >
+                      {{ t('saveAction') }}
+                    </button>
+                  </div>
+                </form>
+              </div>
             </template>
 
             <div v-else class="space-y-3">
-              <div v-if="cfStatus.configured || cfUsage.configured" class="space-y-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+              <div v-if="cfStatus.configured && cfUsage.configured && cfUsage.mode === 'byo'" class="space-y-2 pb-2 border-b border-slate-100 dark:border-slate-800">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfUsageTitle') }}</span>
                   <button
@@ -2024,6 +2145,18 @@
                 {{ t('cloudflareByoIntro') }}
               </p>
 
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-800 dark:text-slate-200">{{ t('cfCredentialsTitle') }}</span>
+                <button
+                  v-if="cfStatus.configured && !cfModal.editCreds"
+                  type="button"
+                  @click="openEditCfCreds()"
+                  class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  {{ t('cfEditCredsBtn') }}
+                </button>
+              </div>
+
               <p
                 class="py-2 border-y border-slate-100 dark:border-slate-800 text-xs font-semibold"
                 :class="cfStatus.configured ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-700 dark:text-amber-400'"
@@ -2031,7 +2164,7 @@
                 {{ cfStatus.configured ? t('cfStatusConfigured', { bucket: cfStatus.bucketName, masked: cfStatus.accessKeyIdMasked }) : t('cfStatusNotConfigured') }}
               </p>
 
-              <form @submit.prevent="saveCfConfig()" class="space-y-2.5">
+              <form v-if="!cfStatus.configured || cfModal.editCreds" @submit.prevent="saveCfConfig()" class="space-y-2.5">
                 <div>
                   <label class="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ t('cfAccountIdLabel') }}</label>
                   <input
@@ -2079,7 +2212,7 @@
                 <div class="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    @click="cfModal.open = false"
+                    @click="cfModal.editCreds ? (cfModal.editCreds = false) : (cfModal.open = false)"
                     class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                   >
                     {{ t('cancelAction') }}
@@ -2093,16 +2226,6 @@
                   </button>
                 </div>
               </form>
-
-              <button
-                v-if="cfStatus.configured"
-                type="button"
-                @click="confirmDeleteCfConfig()"
-                :disabled="cfModal.saving"
-                class="w-full py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold transition"
-              >
-                {{ t('cfDisconnectBtn') }}
-              </button>
             </div>
           </template>
 
@@ -2161,7 +2284,7 @@
               @click="confirmDisconnectGoogleDrive()"
               class="w-full py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-700 dark:text-rose-300 text-xs font-semibold transition"
             >
-              {{ t('cfDisconnectBtn') }}
+              {{ t('gdriveDisconnectBtn') }}
             </button>
           </div>
         </div>
@@ -2813,8 +2936,8 @@
 
       const I18N = {
         fr: {
-          appTitle: 'Suivi Pédagogique',
-          appTagline: 'Organisez vos cours, fichiers et l\'avancement de chaque classe.',
+          appTitle: 'NOX Tracker',
+          appTagline: 'Suivez · Progressez · Réussissez',
           goHomeTooltip: 'Retour à l\'accueil',
           statusOffline: 'Hors-ligne',
           statusSynced: 'Synchronisé',
@@ -3087,7 +3210,17 @@
           linkClassesLabel: 'Lier avec d\'autres classes',
           linkClassesHint: 'Les classes liées partagent les mêmes dossiers et fichiers tout en gardant un suivi indépendant.',
           linkClassesBtnTooltip: 'Lier / modifier la classe',
-          sharedResourcesBanner: 'Ressources partagées avec : {names} · Progression indépendante par classe',
+          sharedResourcesBanner: 'Partagé : {names}',
+          gdriveDisconnectBtn: 'Déconnecter Google Drive',
+          cfCredentialsTitle: 'Identifiants Cloudflare R2',
+          cfEditCredsBtn: 'Modifier les identifiants',
+          cfEnvFallbackStatus: 'Stockage Cloudflare R2 actif (configuration serveur).',
+          customAppLogoLabel: 'Logo de l\'application',
+          uploadLogoBtn: 'Choisir une image',
+          logoUrlPlaceholder: 'Ou coller une URL https://...',
+          resetLogoBtn: 'Réinitialiser',
+          fileStatusAvailable: 'Disponible',
+          fileStatusDeleted: 'Supprimé du stockage',
           gdriveConnectedMsg: 'Google Drive connecté · Dossier « Program Progress Tracker » prêt.',
           gdriveNotConnectedMsg: 'Google Drive non connecté dans cette session.',
           gdriveConnectBtn: 'Connecter mon Google Drive',
@@ -3095,8 +3228,8 @@
           gdriveNeedConnectPrompt: 'Autorisez Google Drive pour enregistrer et ouvrir vos fichiers.',
         },
         en: {
-          appTitle: 'Curriculum Tracker',
-          appTagline: 'Organize your lessons, files, and each class\'s progress.',
+          appTitle: 'NOX Tracker',
+          appTagline: 'Track · Progress · Succeed',
           goHomeTooltip: 'Back to home',
           statusOffline: 'Offline',
           statusSynced: 'Synced',
@@ -3369,7 +3502,17 @@
           linkClassesLabel: 'Link with other classes',
           linkClassesHint: 'Linked classes share the same folders and files while keeping independent progress.',
           linkClassesBtnTooltip: 'Link / edit class',
-          sharedResourcesBanner: 'Shared resources with: {names} · Independent progress per class',
+          sharedResourcesBanner: 'Linked: {names}',
+          gdriveDisconnectBtn: 'Disconnect Google Drive',
+          cfCredentialsTitle: 'Cloudflare R2 Credentials',
+          cfEditCredsBtn: 'Edit credentials',
+          cfEnvFallbackStatus: 'Cloudflare R2 active (server environment config).',
+          customAppLogoLabel: 'Application Logo',
+          uploadLogoBtn: 'Choose image',
+          logoUrlPlaceholder: 'Or paste an https:// image URL...',
+          resetLogoBtn: 'Reset',
+          fileStatusAvailable: 'Available',
+          fileStatusDeleted: 'Deleted from storage',
           gdriveConnectedMsg: 'Google Drive connected · "Program Progress Tracker" folder ready.',
           gdriveNotConnectedMsg: 'Google Drive is not connected for this session.',
           gdriveConnectBtn: 'Connect my Google Drive',
@@ -3377,8 +3520,8 @@
           gdriveNeedConnectPrompt: 'Authorize Google Drive to upload and open files.',
         },
         ar: {
-          appTitle: 'تتبع المنهاج الدراسي',
-          appTagline: 'نظّم دروسك وملفاتك وتقدّم كل قسم بسهولة.',
+          appTitle: 'NOX Tracker',
+          appTagline: 'تابع · تقدّم · انجح',
           goHomeTooltip: 'العودة إلى الرئيسية',
           statusOffline: 'غير متصل',
           statusSynced: 'متزامن',
@@ -3651,7 +3794,17 @@
           linkClassesLabel: 'ربط مع أقسام أخرى',
           linkClassesHint: 'الأقسام المرتبطة تتشارك المجلدات والملفات نفسها مع بقاء التقدّم مستقلاً لكل قسم.',
           linkClassesBtnTooltip: 'ربط / تعديل القسم',
-          sharedResourcesBanner: 'موارد مشتركة مع: {names} · التقدّم مستقل لكل قسم',
+          sharedResourcesBanner: 'مشترك: {names}',
+          gdriveDisconnectBtn: 'فصل Google Drive',
+          cfCredentialsTitle: 'بيانات Cloudflare R2',
+          cfEditCredsBtn: 'تعديل البيانات',
+          cfEnvFallbackStatus: 'تخزين Cloudflare R2 مفعل (إعداد الخادم).',
+          customAppLogoLabel: 'شعار التطبيق',
+          uploadLogoBtn: 'اختيار صورة',
+          logoUrlPlaceholder: 'أو الصق رابط صورة https://...',
+          resetLogoBtn: 'استعادة الافتراضي',
+          fileStatusAvailable: 'متوفر',
+          fileStatusDeleted: 'محذوف من التخزين',
           gdriveConnectedMsg: 'تم ربط Google Drive · مجلد «Program Progress Tracker» جاهز.',
           gdriveNotConnectedMsg: 'Google Drive غير مربوط في هذه الجلسة.',
           gdriveConnectBtn: 'ربط Google Drive الخاص بي',
@@ -4104,12 +4257,26 @@
           window.matchMedia &&
           window.matchMedia('(prefers-color-scheme: dark)').matches
         );
+        const DEFAULT_APP_LOGO = './nox-tracker-logo.jpg';
         const t = (key, vars = null) => PPTCore.translate(uiLang.value, key, vars);
-        const appSettings = ref({ appName: '', sharedStorageEnabled: true, registrationDisabled: false });
+        const appSettings = ref({ appName: '', logoUrl: '', sharedStorageEnabled: true, registrationDisabled: false });
         const appDisplayName = computed(() => PPTCore.getEffectiveAppName(appSettings.value, uiLang.value));
+        const effectiveAppLogo = computed(() => {
+          const raw = String(appSettings.value.logoUrl || '').trim();
+          return raw && PPTCore.isSafeDocumentUrl(raw) ? raw : DEFAULT_APP_LOGO;
+        });
+        watch(
+          effectiveAppLogo,
+          (href) => {
+            const link = typeof document !== 'undefined' ? document.getElementById('app-favicon') : null;
+            if (link) link.href = href;
+          },
+          { immediate: true }
+        );
 
         const settingsModal = ref({ open: false, saving: false });
-        const adminSettingsDraft = ref({ appName: '', sharedStorageEnabled: true });
+        const adminSettingsDraft = ref({ appName: '', logoUrl: '', sharedStorageEnabled: true });
+        const fileStatusMap = ref({});
         const cfStatus = ref({ configured: false, accountId: '', bucketName: '', accessKeyIdMasked: '' });
         const cfUsage = ref({ loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' });
         const cfUsagePercent = computed(() => {
@@ -4123,7 +4290,7 @@
           if (!gdriveState.value.limitBytes) return 0;
           return Math.min(100, Math.round((gdriveState.value.usedBytes / gdriveState.value.limitBytes) * 1000) / 10);
         });
-        const cfModal = ref({ open: false, saving: false, viewTab: 'r2', accountId: '', bucketName: '', accessKeyId: '', secretAccessKey: '' });
+        const cfModal = ref({ open: false, saving: false, editCreds: false, viewTab: 'r2', accountId: '', bucketName: '', accessKeyId: '', secretAccessKey: '' });
         const videoModal = ref({ open: false, url: '', title: '', thumbnailUrl: '', provider: '', loadingMeta: false, manualTitle: false });
         const viewerModal = ref({
           open: false,
@@ -4481,17 +4648,53 @@
         function openSettingsModal() {
           adminSettingsDraft.value = {
             appName: appSettings.value.appName || '',
+            logoUrl: appSettings.value.logoUrl || '',
             sharedStorageEnabled: Boolean(appSettings.value.sharedStorageEnabled),
           };
           settingsModal.value = { open: true, saving: false };
+        }
+
+        function onAdminLogoFileSelected(event) {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (!file || !file.type?.startsWith('image/')) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const img = new Image();
+            img.onload = () => {
+              const size = 192;
+              const canvas = document.createElement('canvas');
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              const minSide = Math.min(img.width, img.height);
+              const sx = Math.max(0, (img.width - minSide) / 2);
+              const sy = Math.max(0, (img.height - minSide) / 2);
+              ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+              let dataUrl = canvas.toDataURL('image/webp', 0.85);
+              if (!dataUrl.startsWith('data:image/webp') || dataUrl.length > 90000) {
+                dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+              }
+              if (dataUrl.length > 115000) {
+                showToast(t('saveErrorToast'));
+                return;
+              }
+              adminSettingsDraft.value.logoUrl = dataUrl;
+            };
+            img.src = String(reader.result || '');
+          };
+          reader.readAsDataURL(file);
         }
 
         async function saveAdminSettings() {
           if (!db || !currentUser.value || !isAdmin.value) return;
           settingsModal.value.saving = true;
           try {
+            const rawLogo = String(adminSettingsDraft.value.logoUrl || '').trim();
+            const safeLogo = rawLogo && PPTCore.isSafeDocumentUrl(rawLogo) ? rawLogo.slice(0, 118000) : '';
             const payload = {
               appName: String(adminSettingsDraft.value.appName || '').trim().slice(0, 80),
+              logoUrl: safeLogo,
               sharedStorageEnabled: Boolean(appSettings.value.sharedStorageEnabled),
               registrationDisabled: Boolean(appSettings.value.registrationDisabled),
               updatedByUid: currentUser.value.uid,
@@ -4533,11 +4736,16 @@
 
         async function loadCfUsage() {
           if (!currentUser.value) return;
+          if (!isAdmin.value && !cfStatus.value.configured) {
+            cfUsage.value = { loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' };
+            return;
+          }
           cfUsage.value = { ...cfUsage.value, loading: true, error: '' };
           try {
             const idToken = await currentUser.value.getIdToken();
             if (!idToken) return;
-            const resp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/usage`, {
+            const url = isAdmin.value ? `${PPT_ADMIN_PROXY_URL}/r2/usage` : `${PPT_ADMIN_PROXY_URL}/r2/usage?scope=byo`;
+            const resp = await fetch(url, {
               headers: { Authorization: `Bearer ${idToken}` },
             });
             const data = await resp.json().catch(() => ({}));
@@ -4547,6 +4755,10 @@
                 loading: false,
                 error: data?.detail || `HTTP ${resp.status}`,
               };
+              return;
+            }
+            if (!isAdmin.value && data?.mode !== 'byo') {
+              cfUsage.value = { loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' };
               return;
             }
             cfUsage.value = {
@@ -4567,6 +4779,14 @@
           }
         }
 
+        function openEditCfCreds() {
+          cfModal.value.editCreds = true;
+          cfModal.value.accountId = cfStatus.value.accountId || cfModal.value.accountId || '';
+          cfModal.value.bucketName = cfStatus.value.bucketName || cfModal.value.bucketName || '';
+          cfModal.value.accessKeyId = '';
+          cfModal.value.secretAccessKey = '';
+        }
+
         async function openCfModal() {
           const initialTab = isAdmin.value
             ? (clientStorageProvider.value === 'gdrive' && gdriveState.value.connected ? 'gdrive' : 'r2')
@@ -4574,6 +4794,7 @@
           cfModal.value = {
             open: true,
             saving: false,
+            editCreds: false,
             viewTab: initialTab,
             accountId: cfStatus.value.accountId || '',
             bucketName: cfStatus.value.bucketName || '',
@@ -4581,6 +4802,9 @@
             secretAccessKey: '',
           };
           if (isAdmin.value) {
+            await loadCfConfig();
+            cfModal.value.accountId = cfStatus.value.accountId || '';
+            cfModal.value.bucketName = cfStatus.value.bucketName || '';
             await loadCfUsage();
             if (gdriveState.value.accessToken) {
               await initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
@@ -4588,11 +4812,16 @@
           } else {
             if (!clientHasR2Access.value) {
               clientStorageProvider.value = 'gdrive';
+              cfUsage.value = { loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' };
             } else {
               await loadCfConfig();
               cfModal.value.accountId = cfStatus.value.accountId || '';
               cfModal.value.bucketName = cfStatus.value.bucketName || '';
-              if (cfStatus.value.configured) await loadCfUsage();
+              if (cfStatus.value.configured) {
+                await loadCfUsage();
+              } else {
+                cfUsage.value = { loading: false, configured: false, mode: '', usedBytes: 0, quotaBytes: 10 * 1024 * 1024 * 1024, objectCount: 0, error: '' };
+              }
             }
             if (gdriveState.value.accessToken) {
               await initDriveWorkspace(currentUser.value?.uid, gdriveState.value.accessToken);
@@ -4616,6 +4845,7 @@
           try {
             await setDoc(doc(db, 'app_settings', 'global'), {
               appName: String(appSettings.value.appName || '').trim().slice(0, 80),
+              logoUrl: String(appSettings.value.logoUrl || ''),
               sharedStorageEnabled: nextShared,
               registrationDisabled: Boolean(appSettings.value.registrationDisabled),
               updatedByUid: currentUser.value.uid,
@@ -4638,6 +4868,7 @@
           try {
             await setDoc(doc(db, 'app_settings', 'global'), {
               appName: String(appSettings.value.appName || '').trim().slice(0, 80),
+              logoUrl: String(appSettings.value.logoUrl || ''),
               sharedStorageEnabled: Boolean(appSettings.value.sharedStorageEnabled),
               registrationDisabled: nextDisabled,
               updatedByUid: currentUser.value.uid,
@@ -5038,6 +5269,7 @@
               accessKeyIdMasked: data.accessKeyIdMasked || '***',
             };
             cfModal.value.secretAccessKey = '';
+            cfModal.value.editCreds = false;
             showToast(data.corsApplied ? t('cfSavedMsg') : t('cfSavedNoCorsMsg'));
             await loadCfUsage();
           } catch (err) {
@@ -5887,6 +6119,109 @@
           return data.url;
         }
 
+        async function checkSingleFileStatus(file) {
+          if (!file || !file.id) return 'unknown';
+          if (file.kind === 'video_link') return 'available';
+          if (file.dataUrl || sessionFileUrls.value[file.id]) return 'available';
+          const hasR2 = Boolean(file.r2Key && currentUser.value);
+          const hasDrive = Boolean(file.driveFileId);
+          if (!hasR2 && !hasDrive) return 'unknown';
+
+          let driveState = 'unknown';
+          if (hasDrive) {
+            const token = await ensureActiveDriveToken();
+            if (token) {
+              try {
+                const resp = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.driveFileId)}?fields=id,trashed`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                if (resp.status === 404) {
+                  driveState = 'deleted';
+                } else if (resp.ok) {
+                  const data = await resp.json().catch(() => ({}));
+                  driveState = data?.trashed ? 'deleted' : 'available';
+                }
+              } catch {}
+            }
+          }
+
+          if (driveState === 'available') return 'available';
+
+          let r2State = 'unknown';
+          if (hasR2) {
+            try {
+              const idToken = await currentUser.value.getIdToken();
+              const r2Storage = file.r2Storage || (file.storage === 'r2_byo' ? 'r2_byo' : 'r2_shared');
+              const presignResp = await fetch(`${PPT_ADMIN_PROXY_URL}/r2/presign-view`, {
+                method: 'POST',
+                headers: {
+                  Authorization: `Bearer ${idToken}`,
+                  'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                  r2Key: file.r2Key,
+                  storage: r2Storage,
+                  fileName: file.name,
+                  contentType: file.contentType || '',
+                  download: false,
+                }),
+              });
+              const presignData = await presignResp.json().catch(() => ({}));
+              if (presignResp.ok && presignData?.url) {
+                const probe = await fetch(presignData.url, {
+                  method: 'GET',
+                  headers: { Range: 'bytes=0-0' },
+                });
+                if (probe.status === 200 || probe.status === 206) {
+                  r2State = 'available';
+                } else if (probe.status === 404) {
+                  r2State = 'deleted';
+                }
+              }
+            } catch {}
+          }
+
+          if (r2State === 'available' || driveState === 'available') return 'available';
+          if (hasR2 && hasDrive) {
+            return (r2State === 'deleted' && driveState === 'deleted') ? 'deleted' : (r2State === 'deleted' || driveState === 'deleted' ? 'deleted' : 'unknown');
+          }
+          if (hasR2) return r2State;
+          if (hasDrive) return driveState;
+          return 'unknown';
+        }
+
+        async function checkNodeFilesAvailability(files) {
+          if (!Array.isArray(files) || files.length === 0) return;
+          const nextMap = { ...fileStatusMap.value };
+          await Promise.all(
+            files.map(async (f) => {
+              if (!f?.id) return;
+              const status = await checkSingleFileStatus(f);
+              if (status !== 'unknown') {
+                nextMap[f.id] = status;
+              } else {
+                delete nextMap[f.id];
+              }
+            })
+          );
+          fileStatusMap.value = nextMap;
+        }
+
+        watch(
+          () => {
+            const seanceFiles = selectedSeance.value?.files || [];
+            const folderFiles = currentFolder.value?.files || [];
+            const activeFiles = selectedSeance.value ? seanceFiles : (currentFolder.value ? folderFiles : []);
+            return `${activeFiles.map(f => `${f.id}:${f.r2Key || ''}:${f.driveFileId || ''}`).join('|')}|${gdriveState.value.connected}|${cfStatus.value.configured}|${appSettings.value.sharedStorageEnabled}`;
+          },
+          () => {
+            const target = selectedSeance.value || currentFolder.value;
+            if (target && Array.isArray(target.files) && target.files.length > 0 && currentUser.value) {
+              checkNodeFilesAvailability(target.files);
+            }
+          }
+        );
+
         async function resolveFileUrl(file, download = false) {
           const hasR2 = Boolean(file?.r2Key && currentUser.value);
           const hasDrive = Boolean(file?.driveFileId);
@@ -6413,6 +6748,7 @@
           classes.value = [];
           nodes.value = [];
           progressMap.value = {};
+          fileStatusMap.value = {};
           userTags.value = [];
           tagsSeededOnce = false;
           tagDraft.value = '';
@@ -6797,14 +7133,16 @@
                 const d = snap.data() || {};
                 appSettings.value = {
                   appName: typeof d.appName === 'string' ? d.appName : '',
+                  logoUrl: typeof d.logoUrl === 'string' ? d.logoUrl : '',
                   sharedStorageEnabled: d.sharedStorageEnabled !== false,
                   registrationDisabled: Boolean(d.registrationDisabled),
                 };
               } else {
-                appSettings.value = { appName: '', sharedStorageEnabled: true, registrationDisabled: false };
+                appSettings.value = { appName: '', logoUrl: '', sharedStorageEnabled: true, registrationDisabled: false };
                 if (isAdmin.value && currentUser.value?.uid) {
                   setDoc(doc(db, 'app_settings', 'global'), {
                     appName: '',
+                    logoUrl: '',
                     sharedStorageEnabled: true,
                     registrationDisabled: false,
                     updatedByUid: currentUser.value.uid,
@@ -7221,6 +7559,11 @@
           t,
           appSettings,
           appDisplayName,
+          DEFAULT_APP_LOGO,
+          effectiveAppLogo,
+          fileStatusMap,
+          onAdminLogoFileSelected,
+          openEditCfCreds,
           fabMenuOpen,
           multiFileInput,
           uploadProgress,

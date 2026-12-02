@@ -9,8 +9,9 @@ rules_version = '2';
 //
 // Collection path: app_settings
 // Document ID: global (singleton public application configuration)
-// Fields (4 required on create and update; 1 optional allowed; no extra fields):
+// Fields (4 required on create and update; 2 optional allowed: registrationDisabled, logoUrl; no extra fields):
 //   - appName: string (required key, empty string allowed so default title localizes dynamically, size 0..80) - Custom application title
+//   - logoUrl: string (optional, empty string allowed, size 0..120000) - Custom application logo URL or data URL
 //   - sharedStorageEnabled: bool (required) - Whether shared storage mode is enabled globally
 //   - registrationDisabled: bool (optional) - Whether new non-admin teacher access requests are closed
 //   - updatedByUid: string (required, == request.auth.uid, size 1..128) - Admin UID who last updated settings
@@ -225,6 +226,7 @@ service cloud.firestore {
       ];
       let allowedFields = [
         'appName',
+        'logoUrl',
         'sharedStorageEnabled',
         'registrationDisabled',
         'updatedByUid',
@@ -234,6 +236,7 @@ service cloud.firestore {
       return hasOnlyAllowedFields(allowedFields) &&
         hasRequiredFields(requiredFields) &&
         validStringLength(data.appName, 0, 80) &&
+        (!('logoUrl' in data) || validStringLength(data.logoUrl, 0, 120000)) &&
         data.sharedStorageEnabled is bool &&
         (!('registrationDisabled' in data) || data.registrationDisabled is bool) &&
         validStringLength(data.updatedByUid, 1, 128) &&

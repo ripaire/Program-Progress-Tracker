@@ -868,15 +868,16 @@ export default {
       }
 
       const sharedEnabled = await fetchSharedStorageEnabled(projectId, authCheck.idToken);
+      const forceByoScope = url.searchParams.get('scope') === 'byo';
       let creds = null;
       let mode = 'byo';
       let prefix = '';
 
       if (authCheck.isAdmin) {
-        creds = getSharedR2Creds(env);
+        creds = (await loadUserR2Vault(env, authCheck.uid)) || getSharedR2Creds(env);
         mode = 'admin_shared';
         prefix = '';
-      } else if (!sharedEnabled) {
+      } else if (!sharedEnabled || forceByoScope) {
         creds = await loadUserR2Vault(env, authCheck.uid);
         mode = 'byo';
         prefix = '';
@@ -948,7 +949,18 @@ export default {
       let storage = 'r2_shared';
       let creds = null;
 
-      if (sharedEnabled) {
+      if (authCheck.isAdmin) {
+        const customAdminCreds = await loadUserR2Vault(env, authCheck.uid);
+        if (customAdminCreds) {
+          creds = customAdminCreds;
+          storage = 'r2_byo';
+        } else {
+          creds = getSharedR2Creds(env);
+        }
+        if (!creds) {
+          return jsonResponse({ detail: 'Admin R2 storage not configured.' }, 500, origin);
+        }
+      } else if (sharedEnabled) {
         creds = getSharedR2Creds(env);
         if (!creds) {
           return jsonResponse({ detail: 'Shared R2 storage not configured.' }, 500, origin);
@@ -957,9 +969,6 @@ export default {
         creds = await loadUserR2Vault(env, authCheck.uid);
         if (creds) {
           storage = 'r2_byo';
-        } else if (authCheck.isAdmin && getSharedR2Creds(env)) {
-          creds = getSharedR2Creds(env);
-          storage = 'r2_shared';
         } else {
           return jsonResponse(
             { code: 'BYO_R2_REQUIRED', detail: 'Personal Cloudflare R2 credentials required.' },

@@ -514,6 +514,20 @@ test('GET /r2/usage sums real R2 object bytes against 10 GB quota for Admin and 
     const missingJson = await missingByoUsage.json();
     assert.equal(missingJson.configured, false);
     assert.equal(missingJson.usedBytes, 0);
+
+    sharedEnabled = true;
+    const forcedByoUsage = await worker.fetch(
+      new Request('https://ppt-admin-proxy.younes-ouffa.workers.dev/r2/usage?scope=byo', {
+        method: 'GET',
+        headers: { Authorization: 'Bearer t1_tok' },
+      }),
+      env
+    );
+    assert.equal(forcedByoUsage.status, 200);
+    const forcedByoJson = await forcedByoUsage.json();
+    assert.equal(forcedByoJson.configured, false);
+    assert.equal(forcedByoJson.mode, 'byo');
+    assert.equal(forcedByoJson.usedBytes, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
